@@ -32,8 +32,27 @@ SUMMARY:Daily
 END:VEVENT""")
     assert run(text) == [{
         "date": "2026-10-12", "allday": False, "time": "10:00",
-        "title": "Daily", "sub": "30 min", "calendar": "Pessoal",
+        "title": "Daily", "sub": "30 min", "calendar": "Pessoal", "minutes": 30,
     }]
+
+
+def test_timed_event_without_end_has_zero_minutes():
+    text = ics("""BEGIN:VEVENT
+UID:m1
+DTSTART:20261012T130000Z
+SUMMARY:Open ended
+END:VEVENT""")
+    assert run(text)[0]["minutes"] == 0
+
+
+def test_all_day_event_has_no_minutes():
+    text = ics("""BEGIN:VEVENT
+UID:m2
+DTSTART;VALUE=DATE:20261012
+DTEND;VALUE=DATE:20261013
+SUMMARY:Feriado
+END:VEVENT""")
+    assert "minutes" not in run(text)[0]
 
 
 def test_conversion_follows_dst_rules_of_the_zone():

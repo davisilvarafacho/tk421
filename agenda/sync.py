@@ -87,6 +87,7 @@ def _event_rows(comp, calendar_name: str, start: date, end: date, tz: ZoneInfo) 
         rows.append({
             "date": began.date().isoformat(), "allday": False, "time": began.strftime("%H:%M"),
             "title": title, "sub": " · ".join(p for p in parts if p), "calendar": calendar_name,
+            "minutes": max(0, minutes),
         })
     else:  # DATE value: all-day, end is exclusive
         last = comp.end

@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TK-421 Island Views</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Orbitron:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  /* Island views (2026-11-12). The open card stops being one 820 x 456 card with AGENDA / MEDIA tabs and becomes two
+     views, each its own size, picked by WHERE you click on the island:
+       - the clock / date part of any state (idle pill, the centre of the music pill, the right of the deck) -> CALENDAR
+       - the music part (cover and spectrum of the pill, cover / title of the deck)                          -> MEDIA
+     Inside a view, the chip in the top-right corner jumps to the other one (the island re-sizes between them).
+     CALENDAR 820 x 456: month grid left, the selected day as a real time ruler right (event blocks as tall as they last).
+     MEDIA    720 x 340: big cover, title, live 48-band spectrum, seekable progress, transport.
+     Silly bits (Isoflow, graphite): the day's events stack up as isometric slabs beside the day header, one per event,
+     and drop in when you pick another day (an empty day gets the cron clock, napping); in MEDIA a graphite ball bounces
+     on its plinth to the bass, and hops when you skip a track.
+     Palette: ink, hairline, text, muted, faint, chip; no hue (the old #8AA4D6 blue dots and "next" tag go white). */
+  :root {
+    color-scheme: dark;
+    --ink: #000;
+    --line: rgba(255, 255, 255, 0.09);
+    --line2: rgba(255, 255, 255, 0.14);
+    --text: #e8e6e3;
+    --muted: #8e8b88;
+    --faint: #75737a;
+    --chip: #1a1a21;
+    --hover: rgba(255, 255, 255, 0.06);
+    --row: #0d0d10;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --ui: "Geist", sans-serif;
+    --display: "Orbitron", "Geist", sans-serif;
+  }
+  @font-face { font-family: "MS"; src: url("file:///usr/share/fonts/TTF/MaterialSymbolsSharp[FILL,GRAD,opsz,wght].ttf"); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: #050505; font: 13px/1.4 var(--ui); color: var(--text); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  :focus-visible { outline: 1px solid #9a9aa2; outline-offset: 2px; }
+  .ms { font: 16px/1 "MS"; font-variation-settings: "FILL" 0, "wght" 300, "GRAD" 0, "opsz" 24; display: inline-block; width: 1em; height: 1em; overflow: hidden; user-select: none; flex: none; }
+  .ms.f { font-variation-settings: "FILL" 1, "wght" 300, "GRAD" 0, "opsz" 24; }
+  .wall { position: fixed; inset: 0; background: url("../island-now-playing/wallpaper.jpg") center / cover no-repeat; filter: brightness(0.85); }
+  .scrim { position: fixed; inset: 0; pointer-events: none; }
+
+  /* ---------- bar context ---------- */
+  .pill { position: fixed; top: 4px; height: 30px; display: flex; align-items: center; gap: 12px; padding: 0 16px; background: var(--ink); border: 1px solid var(--line); border-radius: 15px; color: #b5bac3; z-index: 2; }
+  .pill.ws { left: 30px; font: 500 10px/1 var(--display); letter-spacing: 0.4px; color: var(--faint); }
+  .pill.ws b { color: var(--text); font-weight: 500; }
+  .pill.tools { right: 30px; }
+
+  /* ---------- prototype controls ---------- */
+  .ctl { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; z-index: 5; }
+  .seg { display: flex; gap: 2px; padding: 3px; background: #000; border-radius: 15px; border: 1px solid var(--line); }
+  .seg button { padding: 6px 11px; border-radius: 12px; font: 500 9.5px/1 var(--display); letter-spacing: 0.16em; color: var(--muted); white-space: nowrap; }
+  .seg button.on { background: var(--chip); color: var(--text); }
+  .hint { position: fixed; bottom: 74px; left: 50%; transform: translateX(-50%); z-index: 5; font-size: 12px; background: #000; border: 1px solid var(--line); padding: 5px 12px; border-radius: 15px; white-space: nowrap; color: var(--muted); }
+  .hint b { color: var(--text); font-weight: 500; }
+
+  /* ---------- island shell ---------- */
+  .island { position: fixed; top: 0; left: 50%; z-index: 3; }
+  .island svg { position: absolute; left: 0; top: 0; overflow: visible; }
+  .body { position: absolute; top: 0; overflow: hidden; }
+  .layer { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 200ms var(--ease); pointer-events: none; }
+  .layer.on { opacity: 1; pointer-events: auto; transition: opacity 280ms var(--ease) 170ms; }
+  .layer.idle, .layer.mini { width: 100%; height: 42px; }
+
+  /* a click zone: it lights up faintly under the pointer, so you can see which half opens what */
+  .zone { position: absolute; border-radius: 12px; cursor: pointer; transition: background-color 140ms; }
+  .zone:hover { background: var(--hover); }
+
+  /* 1. idle 144 x 42 */
+  .idle { display: grid; place-items: center; padding-bottom: 4px; font: 500 18px/1 var(--display); letter-spacing: 1.6px; }
+  .idle .zone { inset: 5px 8px 9px; }
+
+  /* 2. music pill 300 x 42 */
+  .mini .thumb { position: absolute; left: 16px; top: 9px; width: 24px; height: 24px; border-radius: 7px; background: url("../island-now-playing/wallpaper.jpg") 62% 70% / 420% no-repeat; box-shadow: inset 0 0 0 1px var(--line); transition: filter 300ms; }
+  .paused .thumb, .paused .art .img, .paused .cthumb { filter: grayscale(1) brightness(0.7); }
+  .mini .clk { position: absolute; left: 0; right: 0; top: 13px; display: flex; align-items: baseline; justify-content: center; gap: 10px; font: 500 16px/1 var(--display); letter-spacing: 1.4px; pointer-events: none; }
+  .mini .clk small { font: 400 12px/1 var(--ui); letter-spacing: 0; color: var(--muted); }
+  .mini #specMini { position: absolute; right: 16px; top: 12px; width: 36px; height: 18px; pointer-events: none; }
+  .mini .z-music1 { left: 8px; top: 5px; width: 40px; height: 32px; }
+  .mini .z-cal { left: 66px; top: 5px; width: 168px; height: 32px; }
+  .mini .z-music2 { right: 8px; top: 5px; width: 52px; height: 32px; }
+
+  /* 3. deck 600 x 132 */
+  .deck { width: 600px; height: 126px; }
+  .deck .z-music { left: 8px; top: 8px; width: 382px; height: 110px; }
+  .deck .z-cal { right: 8px; top: 8px; width: 192px; height: 110px; }
+  .deck .art { position: absolute; left: 18px; top: 15px; width: 96px; height: 96px; border-radius: 14px; overflow: hidden; background: #111; box-shadow: inset 0 0 0 1px var(--line); pointer-events: none; }
+  .art .img { position: absolute; inset: 0; background: url("../island-now-playing/wallpaper.jpg") 62% 70% / 420% no-repeat; transition: filter 300ms; }
+  .deck .meta { position: absolute; left: 132px; top: 22px; width: 248px; pointer-events: none; }
+  .deck .title { font: 600 14px/1.25 var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .deck .artist { font: 400 13px/1.25 var(--ui); color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .deck .tx { display: flex; align-items: center; gap: 6px; margin: 12px 0 0 -8px; pointer-events: auto; }
+  .deck .tx button { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--muted); transition: background-color 120ms, color 120ms; }
+  .deck .tx button:hover { background: var(--chip); color: var(--text); }
+  .deck .tx button.main { color: var(--text); }
+  .deck .tx button.main .ms { font-size: 22px; }
+  .deck #specDeck { flex: 1; min-width: 0; height: 28px; margin-left: 14px; pointer-events: none; }
+  .deck .bar { height: 2px; margin-top: 10px; background: var(--chip); border-radius: 1px; overflow: hidden; }
+  .deck .bar i { display: block; height: 100%; background: var(--muted); }
+  .deck .time { position: absolute; right: 26px; top: 20px; text-align: right; pointer-events: none; }
+  .deck .big { font: 600 50px/1 var(--display); letter-spacing: 1px; }
+  .deck .wday { margin-top: 8px; font: 600 13px/1 var(--display); letter-spacing: 1.6px; }
+  .deck .date { margin-top: 4px; font: 500 11px/1 var(--display); letter-spacing: 1.4px; color: var(--faint); }
+
+  /* ---------- open views: shared header ---------- */
+  .view { width: 100%; height: 100%; }
+  .head { position: absolute; left: 28px; right: 28px; top: 16px; height: 34px; display: flex; align-items: center; }
+  .head .clock { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -46%); font: 500 20px/1 var(--display); letter-spacing: 1.8px; }
+  .head .right { margin-left: auto; }
+  .jump { height: 30px; display: flex; align-items: center; gap: 9px; padding: 0 12px 0 8px; border-radius: 15px; background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font: 500 12px/1 var(--ui); transition: background-color 140ms, color 140ms; }
+  .jump:hover { background: var(--chip); color: var(--text); }
+  .jump .cthumb { width: 18px; height: 18px; border-radius: 5px; background: url("../island-now-playing/wallpaper.jpg") 62% 70% / 420% no-repeat; box-shadow: inset 0 0 0 1px var(--line); }
+  .jump canvas { width: 26px; height: 14px; }
+  .jump .ms { color: var(--text); }
+  .jump b { font-weight: 500; color: var(--text); }
+  .icon-btn { width: 30px; height: 30px; border-radius: 15px; display: grid; place-items: center; color: var(--text); transition: background-color 120ms; }
+  .icon-btn:hover { background: var(--hover); }
+
+  /* ---------- CALENDAR view 820 x 456 ---------- */
+  .cal .month-name { font: 600 15px/1 var(--display); letter-spacing: 0.14em; }
+  .cal .year { font: 400 15px/1 var(--ui); color: var(--muted); margin-left: 10px; }
+  .cal .nav { display: flex; gap: 2px; margin-left: 14px; }
+  .cal .today-btn { height: 26px; padding: 0 11px; border-radius: 13px; font: 500 12px/1 var(--ui); background: var(--hover); margin-left: 6px; display: none; }
+  .cal .today-btn.show { display: inline-block; }
+  .cal .today-btn:hover { background: rgba(255,255,255,.12); }
+
+  .month { position: absolute; left: 28px; top: 70px; width: 308px; height: 358px; }
+  .dows, .grid { display: grid; grid-template-columns: repeat(7, 44px); }
+  .dows span { height: 26px; display: grid; place-items: center; font: 500 11px/1 var(--ui); color: var(--faint); }
+  .grid { position: relative; }
+  .weekband { position: absolute; left: 0; width: 308px; height: 52px; border-radius: 14px; background: rgba(255,255,255,.035); }
+  .d { position: relative; height: 52px; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+  .d .n { margin-top: 6px; width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; font: 400 14px/1 var(--ui); transition: background-color 120ms, box-shadow 120ms; font-variant-numeric: tabular-nums; }
+  .d:hover .n { background: var(--hover); }
+  .d.we .n { color: #a9a7a4; }
+  .d.out .n { color: #4f4e54; }
+  .d.sel .n { box-shadow: inset 0 0 0 1px rgba(255,255,255,.5); }
+  .d.today .n { background: var(--text); color: #000; font-weight: 600; box-shadow: none; }
+  /* event load: a short tick per event under the number */
+  .d .load { display: flex; gap: 2px; margin-top: 4px; height: 2px; }
+  .d .load i { width: 5px; height: 2px; border-radius: 1px; background: var(--muted); }
+  .d.out .load { opacity: .4; }
+  .d.today .load i, .d.sel .load i { background: var(--text); }
+  .month-wrap { transition: transform 320ms var(--ease), opacity 260ms; }
+
+  .divider { position: absolute; left: 360px; top: 76px; width: 1px; height: 346px; background: var(--line); }
+
+  .day { position: absolute; left: 384px; top: 70px; width: 408px; height: 358px; }
+  .day .dh { position: relative; height: 66px; }
+  .day .dname { font: 600 22px/1.1 var(--ui); letter-spacing: -0.2px; }
+  .day .dsub { margin-top: 4px; font: 400 13px/1 var(--ui); color: var(--muted); }
+  .day .offline { display: none; margin-left: 8px; font-size: 11px; padding: 3px 8px; border-radius: 10px; background: var(--hover); color: var(--muted); }
+  .day.is-offline .offline { display: inline-block; }
+
+  /* iso stack: one slab per event, the newest on top; drops in on a day change */
+  .stack { position: absolute; right: 4px; top: -8px; width: 60px; height: 70px; pointer-events: none; }
+  .stack img { position: absolute; left: 0; width: 60px; height: 60px; }
+  .stack .slab { opacity: 0; transform: translateY(-40px); }
+  .stack .slab.in { opacity: 1; transform: translateY(0); transition: transform 460ms cubic-bezier(.3,1.5,.5,1), opacity 160ms; }
+  .stack .nap { left: 8px; width: 60px; height: 60px; top: 18px; opacity: 0; transition: opacity 300ms; }
+  .stack .nap.in { opacity: 1; }
+  .stack .z { position: absolute; font: 600 10px/1 var(--display); color: var(--faint); opacity: 0; }
+  .stack.napping .z { animation: zz 2.8s ease-in infinite; }
+  .stack.napping .z:nth-of-type(2) { animation-delay: 1.4s; }
+  @keyframes zz { 0% { transform: translate(52px, 26px) scale(.7); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(66px, -6px) scale(1.15); opacity: 0; } }
+
+  .allday { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .chip { height: 32px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 10px; background: var(--chip); font: 500 13px/1 var(--ui); }
+  .chip .ms { color: var(--muted); }
+  .chip small { margin-left: auto; color: var(--muted); font: 400 12px/1 var(--ui); white-space: nowrap; }
+  .chip span.t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .ruler { position: relative; overflow-y: auto; scrollbar-width: none; scroll-behavior: smooth; }
+  .ruler::-webkit-scrollbar { display: none; }
+  .ruler-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 28px; background: linear-gradient(transparent, #000); pointer-events: none; }
+  .hours { position: relative; }
+  .hr { position: absolute; left: 0; right: 0; height: 1px; }
+  .hr::after { content: ""; position: absolute; left: 38px; right: 0; top: 0; height: 1px; background: rgba(255,255,255,.06); }
+  .hr span { position: absolute; left: 0; top: -6px; width: 28px; text-align: right; font: 500 11px/1 var(--ui); color: var(--faint); font-variant-numeric: tabular-nums; }
+  .ev { position: absolute; border-radius: 9px; background: var(--row); box-shadow: inset 0 0 0 1px var(--line); padding: 6px 10px 6px 12px; overflow: hidden; transition: background-color 120ms; }
+  .ev::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; border-radius: 1px; background: var(--muted); }
+  .ev:hover { background: #121217; }
+  .ev .et { font: 500 13px/1.2 var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; gap: 8px; align-items: baseline; }
+  .ev .et b { font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ev .es { margin-top: 2px; font: 400 12px/1.2 var(--ui); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ev.past { opacity: .45; }
+  .ev.next { background: var(--chip); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+  .ev.next::before { background: var(--text); }
+  .ev.next .et b { color: var(--text); }
+  .ev .until { margin-left: auto; flex: none; font: 600 11px/1 var(--ui); color: #000; background: var(--text); padding: 3px 7px; border-radius: 8px; }
+  .now { position: absolute; left: 34px; right: 0; height: 1px; background: var(--text); pointer-events: none; }
+  .now::before { content: ""; position: absolute; left: -3px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--text); }
+  .empty { position: absolute; left: 0; right: 0; top: 120px; text-align: center; color: var(--muted); font-size: 13px; }
+  .empty small { display: block; margin-top: 4px; color: var(--faint); font-size: 12px; }
+
+  /* ---------- MEDIA view 720 x 340 ---------- */
+  .med .src { display: flex; align-items: center; gap: 8px; font: 500 12px/1 var(--ui); color: var(--muted); }
+  .med .src i { width: 6px; height: 6px; border-radius: 50%; background: var(--text); animation: live 1.6s ease-in-out infinite; }
+  .paused .med .src i { animation: none; background: var(--faint); }
+  @keyframes live { 50% { opacity: .35; } }
+  .med .art { position: absolute; left: 28px; top: 70px; width: 242px; height: 242px; border-radius: 18px; overflow: hidden; background: #111; box-shadow: inset 0 0 0 1px var(--line); }
+  .med .art .img { background-size: 300%; }
+  .med .col { position: absolute; left: 298px; top: 70px; width: 394px; height: 242px; }
+  .med .title { font: 600 24px/1.18 var(--ui); letter-spacing: -0.3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .med .artist { margin-top: 6px; font: 400 15px/1.2 var(--ui); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .med #specMed { position: absolute; left: 0; top: 104px; width: 394px; height: 44px; }
+  .med .seek { position: absolute; left: 0; right: 0; top: 160px; height: 16px; cursor: pointer; }
+  .med .track { position: absolute; left: 0; right: 0; top: 6px; height: 4px; border-radius: 2px; background: var(--chip); }
+  .med .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--text); }
+  .med .knob { position: absolute; top: 2px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--text); transform: scale(0); transition: transform 140ms var(--ease); }
+  .med .seek:hover .knob { transform: scale(1); }
+  .med .times { position: absolute; left: 0; right: 0; top: 180px; display: flex; justify-content: space-between; font: 500 11px/1 var(--ui); color: var(--faint); font-variant-numeric: tabular-nums; }
+  .med .tx { position: absolute; left: -6px; bottom: 0; display: flex; align-items: center; gap: 8px; }
+  .med .tx button { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; color: var(--text); transition: background-color 120ms, transform 90ms; }
+  .med .tx button:hover { background: var(--hover); }
+  .med .tx button:active { transform: scale(.94); }
+  .med .tx button .ms { font-size: 22px; }
+  .med .tx button.main { width: 52px; height: 52px; border-radius: 26px; background: var(--text); color: #000; }
+  .med .tx button.main:hover { background: #fff; }
+  .med .tx button.main .ms { font-size: 26px; }
+
+  /* the ball: an Isoflow sphere on an Isoflow slab, bouncing to the bass */
+  .toy { position: absolute; right: -10px; bottom: -14px; width: 112px; height: 112px; pointer-events: none; }
+  .toy .plinth { position: absolute; left: 12px; bottom: 0; width: 88px; height: 88px; }
+  .toy .shadow { position: absolute; left: 42px; bottom: 39px; width: 28px; height: 10px; border-radius: 50%; background: rgba(0,0,0,.8); }
+  .toy .ball { position: absolute; left: 37px; bottom: 39px; width: 38px; height: 38px; transform-origin: 50% 100%; }
+
+  .nomedia { position: absolute; inset: 70px 28px 28px; display: none; place-items: center; text-align: center; color: var(--muted); }
+  .nomedia .ms { font-size: 34px; display: block; margin: 0 auto 10px; color: var(--faint); }
+
+  .still .layer, .still .layer.on { transition: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .layer, .layer.on, .month-wrap, .stack .slab.in { transition: none; }
+    .stack.napping .z, .med .src i { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wall"></div>
+
+<div class="pill ws"><b>I</b><span>II</span><span>III</span><span>IV</span><span>V</span></div>
+<div class="pill tools"><span class="ms">wifi</span><span class="ms">volume_up</span><span class="ms">notifications</span><span class="ms">power_settings_new</span></div>
+
+<div class="island" id="island">
+  <svg id="svg"><path id="fill" fill="#000"/><path id="edge" fill="none" stroke="rgba(255,255,255,.09)"/></svg>
+  <div class="body" id="body">
+
+    <!-- 1 idle: the whole pill is the clock, so it opens the calendar -->
+    <div class="layer idle" id="L-idle"><button class="zone" data-go="calendar" aria-label="Open calendar"></button><span id="idleClock"></span></div>
+
+    <!-- 2 music pill: the ends are music, the middle is time -->
+    <div class="layer mini" id="L-mini">
+      <button class="zone z-music1" data-go="media" aria-label="Open media"></button>
+      <button class="zone z-cal" data-go="calendar" aria-label="Open calendar"></button>
+      <button class="zone z-music2" data-go="media" aria-label="Open media"></button>
+      <div class="thumb"></div>
+      <span class="clk" id="miniClock"></span>
+      <canvas id="specMini" width="72" height="36" aria-hidden="true"></canvas>
+    </div>
+
+    <!-- 3 deck: left two thirds music, the clock column calendar -->
+    <div class="layer deck" id="L-deck">
+      <button class="zone z-music" data-go="media" aria-label="Open media"></button>
+      <button class="zone z-cal" data-go="calendar" aria-label="Open calendar"></button>
+      <div class="art"><div class="img"></div></div>
+      <div class="meta">
+        <div class="title">Just the Two of Us</div>
+        <div class="artist">Grover Washington, Jr.</div>
+        <div class="tx">
+          <button aria-label="Previous" data-act="prev"><span class="ms f">skip_previous</span></button>
+          <button class="main" aria-label="Play or pause" data-act="toggle"><span class="ms f pp">pause</span></button>
+          <button aria-label="Next" data-act="next"><span class="ms f">skip_next</span></button>
+          <canvas id="specDeck" width="440" height="56" aria-hidden="true"></canvas>
+        </div>
+        <div class="bar"><i class="progw"></i></div>
+      </div>
+      <div class="time"><div class="big" id="deckBig"></div><div class="wday" id="deckDay"></div><div class="date" id="deckDate"></div></div>
+    </div>
+
+    <!-- 4 CALENDAR view -->
+    <div class="layer view cal" id="L-calendar">
+      <div class="head">
+        <span class="month-name" id="mName"></span><span class="year" id="mYear"></span>
+        <span class="nav">
+          <button class="icon-btn" id="prevM" aria-label="Previous month"><span class="ms">chevron_left</span></button>
+          <button class="icon-btn" id="nextM" aria-label="Next month"><span class="ms">chevron_right</span></button>
+        </span>
+        <button class="today-btn" id="todayBtn">Today</button>
+        <span class="clock clockText"></span>
+        <span class="right">
+          <button class="jump" id="toMedia" data-go="media" aria-label="Go to media"><span class="cthumb"></span><canvas id="specJump" width="52" height="28" aria-hidden="true"></canvas><span id="jumpTitle">Just the Two of Us</span></button>
+        </span>
+      </div>
+      <div class="month" id="month">
+        <div class="month-wrap" id="monthWrap">
+          <div class="dows"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+          <div class="grid" id="grid"></div>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="day" id="day">
+        <div class="dh">
+          <div class="dname" id="dName"></div>
+          <div class="dsub"><span id="dSub"></span><span class="offline">Offline</span></div>
+          <div class="stack" id="stack"><span class="z">z</span><span class="z">z</span></div>
+        </div>
+        <div class="allday" id="allday"></div>
+        <div style="position:relative"><div class="ruler" id="ruler"><div class="hours" id="hours"></div></div><div class="ruler-fade"></div></div>
+        <div class="empty" id="empty"></div>
+      </div>
+    </div>
+
+    <!-- 5 MEDIA view -->
+    <div class="layer view med" id="L-media">
+      <div class="head">
+        <span class="src"><i></i>Spotify</span>
+        <span class="clock clockText"></span>
+        <span class="right">
+          <button class="jump" id="toCal" data-go="calendar" aria-label="Go to calendar"><span class="ms">calendar_today</span><b id="jumpDate"></b><span id="jumpCount"></span></button>
+        </span>
+      </div>
+      <div class="art"><div class="img"></div></div>
+      <div class="col">
+        <div class="title" id="mtTitle">Just the Two of Us</div>
+        <div class="artist">Grover Washington, Jr. &nbsp;·&nbsp; Winelight</div>
+        <canvas id="specMed" width="788" height="88" aria-hidden="true"></canvas>
+        <div class="seek" id="seek" role="slider" aria-label="Seek"><div class="track"><div class="fill" id="mFill"></div></div><div class="knob" id="mKnob"></div></div>
+        <div class="times"><span id="tPos">1:01</span><span id="tLen">7:23</span></div>
+        <div class="tx">
+          <button aria-label="Previous" data-act="prev"><span class="ms f">skip_previous</span></button>
+          <button class="main" aria-label="Play or pause" data-act="toggle"><span class="ms f pp">pause</span></button>
+          <button aria-label="Next" data-act="next"><span class="ms f">skip_next</span></button>
+        </div>
+        <div class="toy" aria-hidden="true">
+          <img class="plinth" src="../launcher/iso/block.svg" alt="">
+          <div class="shadow" id="shadow"></div>
+          <img class="ball" id="ball" src="../launcher/iso/sphere.svg" alt="">
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="hint" id="hint"></div>
+<div class="ctl">
+  <div class="seg" id="stateSeg"><button data-v="idle">IDLE</button><button data-v="mini">PILL</button><button data-v="deck">DECK</button><button data-v="calendar">CALENDAR</button><button data-v="media">MEDIA</button></div>
+  <div class="seg" id="optSeg"><button data-v="empty">EMPTY DAY</button><button data-v="offline">OFFLINE</button></div>
+</div>
+
+<script>
+  /* ================= island shell ================= */
+  const F = 10, R = 18;
+  const SIZES = { idle: [144, 42], mini: [300, 42], deck: [600, 132], calendar: [820, 456], media: [720, 340] };
+  let cur = [300, 42], shown = null, anim = null;
+  let music = true, hover = false, view = null, pinnedDeck = false;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches || location.search.includes("still");
+  if (location.search.includes("still")) document.documentElement.classList.add("still");
+
+  function want() {
+    if (view) return view;
+    if (!music) return "idle";
+    return hover || pinnedDeck ? "deck" : "mini";
+  }
+  function paths(w, h) {
+    const W = w + 2 * F, r = Math.min(R, h - F, w / 2);
+    const fill = `M0,0 A${F},${F} 0 0 1 ${F},${F} L${F},${h - r} A${r},${r} 0 0 0 ${F + r},${h} L${F + w - r},${h} A${r},${r} 0 0 0 ${F + w},${h - r} L${F + w},${F} A${F},${F} 0 0 1 ${W},0 Z`;
+    const edge = `M0,0.5 A${F - .5},${F - .5} 0 0 1 ${F - .5},${F} L${F + .5},${h - r} A${r - .5},${r - .5} 0 0 0 ${F + r},${h - .5} L${F + w - r},${h - .5} A${r - .5},${r - .5} 0 0 0 ${F + w - .5},${h - r} L${F + w - .5},${F} A${F - .5},${F - .5} 0 0 1 ${W},0.5`;
+    return { fill, edge, W };
+  }
+  function draw(w, h) {
+    const p = paths(w, h), isl = document.getElementById("island"), svg = document.getElementById("svg"), body = document.getElementById("body");
+    svg.setAttribute("width", p.W); svg.setAttribute("height", h);
+    document.getElementById("fill").setAttribute("d", p.fill);
+    document.getElementById("edge").setAttribute("d", p.edge);
+    isl.style.width = p.W + "px"; isl.style.height = h + "px"; isl.style.marginLeft = -p.W / 2 + "px";
+    body.style.left = F + "px"; body.style.width = w + "px"; body.style.height = h + "px";
+  }
+  const ease = t => 1 - Math.pow(1 - t, 3.2);
+  function go(next) {
+    if (next === shown) return;
+    const from = cur.slice(), to = SIZES[next];
+    const grow = to[0] * to[1] >= cur[0] * cur[1];
+    const dur = reduce ? 0 : grow ? 520 : 380;
+    shown = next;
+    for (const id of Object.keys(SIZES)) document.getElementById("L-" + id).classList.toggle("on", id === next);
+    if (next === "calendar") enterCalendar();
+    cancelAnimationFrame(anim);
+    const t0 = performance.now();
+    (function step(now) {
+      const t = dur ? Math.min(1, (now - t0) / dur) : 1, k = ease(t);
+      cur = [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k];
+      draw(cur[0], cur[1]);
+      if (t < 1) anim = requestAnimationFrame(step);
+    })(t0);
+  }
+  const HINTS = {
+    idle: "No player: the clock pill. <b>Click</b> opens the calendar.",
+    mini: "Playing: <b>click the clock</b> for the calendar, <b>the cover or the bars</b> for media. Hover grows the deck.",
+    deck: "Deck: <b>the left</b> (cover, title) opens media, <b>the clock column</b> opens the calendar. Buttons keep their own clicks.",
+    calendar: "Calendar: pick a day, wheel or ‹ › flips months. <b>The chip top-right</b> jumps to media. Esc or a click outside closes.",
+    media: "Media: click or drag the bar to seek. <b>The date chip</b> jumps to the calendar. Esc or a click outside closes.",
+  };
+  function update() {
+    const s = want(); go(s);
+    document.getElementById("hint").innerHTML = HINTS[s];
+    document.querySelectorAll("#stateSeg button").forEach(x => x.classList.toggle("on", x.dataset.v === s));
+  }
+
+  const isl = document.getElementById("island");
+  let hoverT;
+  isl.addEventListener("mouseenter", () => { clearTimeout(hoverT); hoverT = setTimeout(() => { hover = true; update(); }, 120); });
+  isl.addEventListener("mouseleave", () => { clearTimeout(hoverT); hoverT = setTimeout(() => { hover = false; update(); }, 260); });
+  isl.addEventListener("click", e => {
+    const z = e.target.closest("[data-go]");
+    if (z) { view = z.dataset.go; pinnedDeck = false; update(); }
+  });
+  document.addEventListener("click", e => {
+    if (view && !isl.contains(e.target) && !e.target.closest(".ctl")) { view = null; hover = false; update(); }
+  });
+  addEventListener("keydown", e => { if (e.key === "Escape" && view) { view = null; update(); } });
+
+  /* ================= fake data ================= */
+  const pad = n => String(n).padStart(2, "0");
+  const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const today = new Date(); today.setSeconds(0, 0);
+  const sameDay = (a, b) => key(a) === key(b);
+  let emptyDay = false, offline = false;
+  const POOL = [
+    ["09:00", 30, "Daily standup", "Google Meet"], ["10:30", 60, "Design review: island views", "Studio"],
+    ["12:00", 60, "Lunch with Marina", "Rua Augusta, 1200"], ["14:30", 90, "Dentist", "Clínica Sorriso"],
+    ["16:00", 45, "Arch upgrade window", ""], ["18:30", 60, "Gym", "Smart Fit Paulista"],
+    ["20:00", 120, "Cinema", "Reserva Cultural"], ["08:00", 30, "Walk the dog", ""],
+  ];
+  function dur(m) { return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : ""); }
+  function eventsOn(d) {
+    if (emptyDay && sameDay(d, selected)) return [];
+    const k = key(d);
+    if (sameDay(d, today)) return [
+      { allday: true, title: "Sprint 47", sub: "Work" },
+      ...[["08:00", 30, "Walk the dog", ""], ["09:00", 30, "Daily standup", "Google Meet"], ["10:30", 60, "Design review: island views", "Studio"],
+          ["15:00", 45, "1:1 with Paula", "Google Meet"], ["15:30", 60, "Arch upgrade window", ""], ["19:00", 90, "Cinema", "Reserva Cultural"]]
+        .map(([time, m, title, place]) => ({ allday: false, time, m, title, sub: [place, dur(m)].filter(Boolean).join(" · ") })),
+    ];
+    let h = 0; for (const c of k) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    const n = [0, 0, 1, 1, 2, 3][h % 6], out = [];
+    for (let i = 0; i < n; i++) {
+      const [time, m, title, place] = POOL[(h >> (i * 3 + 2)) % POOL.length];
+      if (!out.some(e => e.time === time)) out.push({ allday: false, time, m, title, sub: [place, dur(m)].filter(Boolean).join(" · ") });
+    }
+    if (h % 11 === 0) out.unshift({ allday: true, title: "Holiday", sub: "Brasil" });
+    return out.sort((a, b) => (a.allday ? "" : a.time).localeCompare(b.allday ? "" : b.time));
+  }
+
+  /* ================= calendar view ================= */
+  let viewMonth = new Date(today.getFullYear(), today.getMonth(), 1), selected = new Date(today);
+  const loc = (d, o) => d.toLocaleDateString("en-GB", o);
+  const minutes = t => +t.slice(0, 2) * 60 + +t.slice(3);
+
+  function renderMonth(dir = 0) {
+    document.getElementById("mName").textContent = loc(viewMonth, { month: "long" }).toUpperCase();
+    document.getElementById("mYear").textContent = viewMonth.getFullYear();
+    const onNow = viewMonth.getFullYear() === today.getFullYear() && viewMonth.getMonth() === today.getMonth();
+    document.getElementById("todayBtn").classList.toggle("show", !onNow || !sameDay(selected, today));
+    const start = new Date(viewMonth); start.setDate(1 - viewMonth.getDay());
+    const g = document.getElementById("grid"); g.innerHTML = "";
+    if (onNow) {
+      const row = Math.floor((today.getDate() - 1 + viewMonth.getDay()) / 7);
+      const band = document.createElement("div"); band.className = "weekband"; band.style.top = row * 52 + "px"; g.appendChild(band);
+    }
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start); d.setDate(start.getDate() + i);
+      const el = document.createElement("div");
+      el.className = "d" + (d.getMonth() !== viewMonth.getMonth() ? " out" : "") + (i % 7 === 0 || i % 7 === 6 ? " we" : "")
+        + (sameDay(d, today) ? " today" : "") + (sameDay(d, selected) ? " sel" : "");
+      const n = Math.min(4, eventsOn(d).length);
+      el.innerHTML = `<span class="n">${d.getDate()}</span><span class="load">${"<i></i>".repeat(n)}</span>`;
+      el.addEventListener("click", () => { selected = d; if (d.getMonth() !== viewMonth.getMonth()) { const back = d < viewMonth; viewMonth = new Date(d.getFullYear(), d.getMonth(), 1); renderMonth(back ? -1 : 1); } else renderMonth(); renderDay(true); });
+      g.appendChild(el);
+    }
+    const w = document.getElementById("monthWrap");
+    if (dir && !reduce) {
+      w.style.transition = "none"; w.style.transform = `translateX(${dir * 18}px)`; w.style.opacity = .2;
+      requestAnimationFrame(() => requestAnimationFrame(() => { w.style.transition = ""; w.style.transform = ""; w.style.opacity = 1; }));
+    }
+  }
+  function flip(step) { viewMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + step, 1); renderMonth(step); }
+  document.getElementById("prevM").onclick = () => flip(-1);
+  document.getElementById("nextM").onclick = () => flip(1);
+  document.getElementById("todayBtn").onclick = () => {
+    const dir = viewMonth > today ? -1 : viewMonth.getMonth() !== today.getMonth() ? 1 : 0;
+    selected = new Date(today); viewMonth = new Date(today.getFullYear(), today.getMonth(), 1); renderMonth(dir); renderDay(true);
+  };
+  let wheelAcc = 0;
+  document.getElementById("month").addEventListener("wheel", e => {
+    e.preventDefault(); wheelAcc += e.deltaY;
+    if (Math.abs(wheelAcc) >= 100) { flip(wheelAcc > 0 ? 1 : -1); wheelAcc = 0; }
+  }, { passive: false });
+
+  const HOUR = 44, FIRST = 6, LAST = 24;
+  function until(m) { return m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)} h` + (m % 60 ? ` ${m % 60} min` : ""); }
+  function renderDay(drop) {
+    const list = eventsOn(selected), isToday = sameDay(selected, today);
+    const nowM = today.getHours() * 60 + today.getMinutes();
+    document.getElementById("dName").textContent = isToday ? "Today" : loc(selected, { weekday: "long" });
+    const timed = list.filter(e => !e.allday);
+    document.getElementById("dSub").textContent = loc(selected, { day: "numeric", month: "long" })
+      + (list.length ? `  ·  ${list.length} ${list.length === 1 ? "event" : "events"}` : "");
+    document.getElementById("day").classList.toggle("is-offline", offline);
+
+    const ad = document.getElementById("allday"); ad.innerHTML = "";
+    list.filter(e => e.allday).forEach(e => {
+      const c = document.createElement("div"); c.className = "chip";
+      c.innerHTML = `<span class="ms">calendar_today</span><span class="t"></span><small></small>`;
+      c.querySelector(".t").textContent = e.title; c.querySelector("small").textContent = e.sub;
+      ad.appendChild(c);
+    });
+
+    // ruler: lanes for overlapping events
+    const ruler = document.getElementById("ruler"), hours = document.getElementById("hours");
+    ruler.style.height = (358 - 66 - (ad.children.length ? ad.offsetHeight + 8 : 0)) + "px";
+    hours.innerHTML = ""; hours.style.height = (LAST - FIRST) * HOUR + 12 + "px";
+    for (let h = FIRST; h <= LAST; h++) {
+      const r = document.createElement("div"); r.className = "hr"; r.style.top = (h - FIRST) * HOUR + 6 + "px";
+      r.innerHTML = `<span>${pad(h % 24)}</span>`; hours.appendChild(r);
+    }
+    const ends = [];
+    const placed = timed.map(e => {
+      const s = minutes(e.time), en = s + e.m; let lane = ends.findIndex(x => x <= s);
+      if (lane < 0) { lane = ends.length; ends.push(en); } else ends[lane] = en;
+      return { e, s, en, lane };
+    });
+    const nextIdx = isToday ? placed.findIndex(p => p.s > nowM) : -1;
+    placed.forEach((p, i) => {
+      const overl = placed.filter(q => q.s < p.en && q.en > p.s), lanes = Math.max(...overl.map(q => q.lane)) + 1;
+      const el = document.createElement("div");
+      el.className = "ev" + (isToday && p.en <= nowM ? " past" : "") + (i === nextIdx ? " next" : "");
+      const left = 44, width = 408 - left;
+      el.style.left = left + p.lane * (width / lanes) + "px"; el.style.width = width / lanes - (lanes > 1 ? 4 : 0) + "px";
+      el.style.top = (p.s / 60 - FIRST) * HOUR + 6 + 1 + "px";
+      el.style.height = Math.max(26, p.e.m / 60 * HOUR - 2) + "px";
+      el.innerHTML = `<div class="et"><b>${p.e.time}</b><span class="tt"></span>${i === nextIdx ? `<span class="until">${until(p.s - nowM)}</span>` : ""}</div>${p.e.m >= 45 ? '<div class="es"></div>' : ""}`;
+      el.querySelector(".tt").textContent = p.e.title;
+      if (el.querySelector(".es")) el.querySelector(".es").textContent = p.e.sub;
+      el.title = p.e.title + (p.e.sub ? " — " + p.e.sub : "");
+      hours.appendChild(el);
+    });
+    if (isToday) { const n = document.createElement("div"); n.className = "now"; n.style.top = (nowM / 60 - FIRST) * HOUR + 6 + "px"; hours.appendChild(n); }
+    const anchor = isToday ? nowM - 60 : placed.length ? placed[0].s - 30 : 8 * 60;
+    ruler.style.scrollBehavior = drop && !reduce ? "smooth" : "auto";
+    ruler.scrollTop = Math.max(0, (anchor / 60 - FIRST) * HOUR);
+    ruler.style.display = list.length ? "" : "none";
+    const em = document.getElementById("empty");
+    em.style.display = list.length ? "none" : "block";
+    em.innerHTML = offline ? "Calendar offline<small>Showing the last sync</small>" : "Nothing planned";
+    stack(timed.length + list.filter(e => e.allday).length, drop);
+  }
+
+  // silly bit #1: the day's load, stacked as isometric slabs
+  function stack(n, drop) {
+    const s = document.getElementById("stack");
+    s.querySelectorAll("img").forEach(x => x.remove());
+    s.classList.toggle("napping", n === 0);
+    if (n === 0) {
+      const c = document.createElement("img"); c.className = "nap"; c.src = "../launcher/iso/cronjob.svg"; c.alt = "";
+      s.appendChild(c); requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add("in"))); return;
+    }
+    const shown = Math.min(n, 5), step = 7;
+    for (let i = 0; i < shown; i++) {
+      const b = document.createElement("img"); b.className = "slab"; b.src = "../launcher/iso/block.svg"; b.alt = "";
+      b.style.top = (26 - i * step) + "px"; b.style.zIndex = i;
+      s.appendChild(b);
+      const show = () => b.classList.add("in");
+      if (drop && !reduce) setTimeout(() => requestAnimationFrame(show), 120 + i * 90); else { b.style.transition = "none"; show(); }
+    }
+  }
+  function enterCalendar() { selected = new Date(today); viewMonth = new Date(today.getFullYear(), today.getMonth(), 1); renderMonth(); renderDay(true); }
+
+  /* ================= media + clocks ================= */
+  let playing = true, pos = 61, LEN = 443, hop = 0;
+  function setPlaying(p) {
+    playing = p; document.querySelectorAll(".pp").forEach(x => x.textContent = p ? "pause" : "play_arrow");
+    document.body.classList.toggle("paused", !p);
+  }
+  document.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", e => {
+    e.stopPropagation();
+    const a = b.dataset.act;
+    if (a === "toggle") setPlaying(!playing);
+    if (a === "prev") pos = 0;
+    if (a === "next") { pos = 0; hop = 1; }
+    paintProgress();
+  }));
+  const fmt = s => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`;
+  function paintProgress() {
+    const f = pos / LEN * 100;
+    document.querySelectorAll(".progw").forEach(x => x.style.width = f + "%");
+    document.getElementById("mFill").style.width = f + "%";
+    document.getElementById("mKnob").style.left = f + "%";
+    document.getElementById("tPos").textContent = fmt(pos);
+    document.getElementById("tLen").textContent = fmt(LEN);
+  }
+  const seek = document.getElementById("seek");
+  let dragging = false;
+  const seekTo = e => { const r = seek.getBoundingClientRect(); pos = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * LEN; paintProgress(); };
+  seek.addEventListener("pointerdown", e => { dragging = true; seek.setPointerCapture(e.pointerId); seekTo(e); });
+  seek.addEventListener("pointermove", e => dragging && seekTo(e));
+  seek.addEventListener("pointerup", () => dragging = false);
+
+  function tick() {
+    const d = new Date(), hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    document.getElementById("idleClock").textContent = hm;
+    document.getElementById("miniClock").innerHTML = hm + "<small>" + loc(d, { weekday: "short", day: "numeric", month: "short" }).replace(",", "") + "</small>";
+    document.getElementById("deckBig").textContent = hm;
+    document.getElementById("deckDay").textContent = loc(d, { weekday: "long" }).toUpperCase();
+    document.getElementById("deckDate").textContent = loc(d, { day: "numeric", month: "long" }).toUpperCase();
+    document.querySelectorAll(".clockText").forEach(x => x.textContent = hm);
+    document.getElementById("jumpDate").textContent = loc(d, { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+    const n = eventsOn(today).filter(e => !e.allday && minutes(e.time) > d.getHours() * 60 + d.getMinutes()).length;
+    document.getElementById("jumpCount").textContent = n ? `${n} left today` : "Nothing left today";
+    if (playing && !dragging) pos = (pos + 1) % LEN;
+    paintProgress();
+  }
+
+  // fake music, the same signal as island-now-playing: kick, snare on 2 and 4, hats; cava-like rise fast, fall slow
+  const N = 48, lvl = new Float32Array(N);
+  let ballY = 0, ballV = 0;
+  function bars(cv, bands, gap, mirror) {
+    const cx = cv.getContext("2d"), W = cv.width, H = cv.height, n = bands.length, bw = (W - gap * (n - 1)) / n;
+    cx.clearRect(0, 0, W, H); cx.fillStyle = "#8e8b88";
+    bands.forEach((b, i) => {
+      const h = Math.max(bw, Math.round(lvl[b] * H));
+      cx.beginPath(); cx.roundRect(i * (bw + gap), mirror ? (H - h) / 2 : H - h, bw, h, bw / 2); cx.fill();
+    });
+  }
+  const every = (k, n) => Array.from({ length: n }, (_, i) => Math.round(i * (N - 1) / (n - 1)));
+  function frame(now) {
+    const bpm = 98, beat = now / 60000 * bpm, ph = beat % 1, bar = Math.floor(beat) % 4;
+    const kick = Math.exp(-ph * 7), snare = bar % 2 === 1 ? Math.exp(-ph * 9) : 0;
+    for (let i = 0; i < N; i++) {
+      const f = i / (N - 1);
+      let v = 0;
+      if (playing) v = kick * Math.exp(-f * 6) * 0.95 + snare * Math.exp(-Math.pow((f - 0.4) / 0.18, 2)) * 0.7
+        + (0.25 + 0.2 * Math.sin(now / 900 + i * 0.7)) * (1 - f * 0.6) * 0.6 + Math.random() * 0.18 * f;
+      v = Math.min(1, v);
+      lvl[i] = v > lvl[i] ? v : lvl[i] * 0.86 + v * 0.14;
+    }
+    if (shown === "mini") bars(document.getElementById("specMini"), [40, 24, 12, 4, 0, 6, 16, 28, 44], 4, true);
+    if (shown === "deck") bars(document.getElementById("specDeck"), every(0, 24), 6, true);
+    if (shown === "calendar") bars(document.getElementById("specJump"), [24, 8, 0, 4, 16], 5, true);
+    if (shown === "media") {
+      bars(document.getElementById("specMed"), every(0, 48), 6, false);
+      // silly bit #2: the ball. Bass kicks it up; gravity brings it back; a skip makes it hop high.
+      const bass = (lvl[0] + lvl[1] + lvl[2]) / 3;
+      if (hop) { ballV = Math.max(ballV, 7.5); hop = 0; }
+      if (ballY <= 0.5 && playing && bass > 0.55) ballV = Math.max(ballV, 1.8 + bass * 2.6);
+      ballV -= 0.42; ballY = Math.max(0, ballY + ballV); if (ballY === 0) ballV = 0;
+      const squash = ballY === 0 && playing ? 1 - Math.min(.12, bass * .12) : 1;
+      document.getElementById("ball").style.transform = `translateY(${-ballY}px) scale(${2 - squash}, ${squash}) rotate(${ballY * 3}deg)`;
+      const s = 1 - Math.min(.55, ballY / 60);
+      document.getElementById("shadow").style.transform = `scale(${s})`;
+      document.getElementById("shadow").style.opacity = .4 + s * .5;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* ================= prototype controls ================= */
+  document.getElementById("stateSeg").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return; e.stopPropagation();
+    const v = b.dataset.v; music = v !== "idle"; hover = false; pinnedDeck = v === "deck";
+    view = v === "calendar" || v === "media" ? v : null; update();
+  });
+  document.getElementById("optSeg").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return; e.stopPropagation();
+    b.classList.toggle("on");
+    if (b.dataset.v === "empty") emptyDay = b.classList.contains("on");
+    if (b.dataset.v === "offline") offline = b.classList.contains("on");
+    renderMonth(); renderDay(true);
+  });
+
+  const q = new URLSearchParams(location.search);
+  const start = q.get("state") || "mini";
+  music = start !== "idle"; pinnedDeck = start === "deck"; view = start === "calendar" || start === "media" ? start : null;
+  if (q.has("paused")) setPlaying(false);
+  draw(...cur); tick(); setInterval(tick, 1000); requestAnimationFrame(frame); update();
+</script>
+</body>
+</html>

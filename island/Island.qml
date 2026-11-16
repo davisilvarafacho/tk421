@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
@@ -8,9 +9,14 @@ import QtQuick.Shapes
 import "../components"
 import "../services"
 import "../theme"
+import "../widgets/logic.js" as WidgetLogic
 
 // Dynamic Island: replaces the bar clock. Idle pill -> media pill -> volume HUD -> calendar/agenda card.
-// Priority: open > hud > media > idle. Hangs from the top edge of the screen (see `silhouette`). Prototype: prototypes/dynamic-island/index.html
+// Priority: open > notify > pill > hud > media > idle. Media has two sizes: a 300 x 42 pill (cover, clock and date,
+// live spectrum) and, while hovered, the 600 x 132 now-playing deck. The card opens only on a click, into one of two
+// views picked by where the click lands: the clock / date part opens the calendar view (820 x 456), the music part
+// (cover, title, spectrum) the media view (720 x 340); a chip in each view jumps to the other. It closes on a click
+// outside or Esc. Prototype of the views: prototypes/island-views/index.html Prototype: prototypes/island-now-playing/index.html Hangs from the top edge of the screen (see `silhouette`). Prototype: prototypes/dynamic-island/index.html
 PanelWindow {
     id: win
 
@@ -20,12 +26,21 @@ PanelWindow {
     readonly property int contentCenter: 19   // clock, art and equalizer sit here; the rest of the idle height is bottom padding
     readonly property int flare: 10           // radius of the concave curve where it meets the edge
 
-    property bool hoverOpen: false
-    property bool pinned: false
+    property bool hovered: false      // the pointer is on the island (with a short enter delay and leave grace)
+    property bool pinned: false       // the card is open: a click on the island or IPC `toggle`
     property bool hud: false
-    property string tab: "agenda"      // expanded card: agenda | media (always reopens on agenda)
-    readonly property bool open: hoverOpen || pinned
+    property string tab: "agenda"      // open view: agenda (calendar) | media; set by where the click lands
+    readonly property bool open: pinned
     readonly property bool playing: Media.playing
+    // Music state: while a player plays, and for a minute after it pauses, so the deck can resume it.
+    readonly property bool mediaShown: Media.present && (Media.playing || pauseGrace.running)
+    readonly property bool media: mediaShown && !open && !hud && !pill && !notify
+    readonly property bool deck: media && hovered
+    // Music pill: cover, clock + date and spectrum hugging the clock, 14 px apart, 16 px from the ends.
+    readonly property int miniWidth: Math.round(miniClock.implicitWidth) + 2 * (16 + 14) + 24 + 36
+    readonly property bool mini: media && !hovered
+    readonly property int bands: 48
+    property var levels: Array(bands).fill(0)      // live spectrum from cava, 0..1 per band (bass first)
     readonly property bool pill: Hud.active && !open      // a brief confirmation, above the volume HUD
     readonly property bool notify: Notifications.toast !== null && !open      // a notification popup, above the HUD
 
@@ -41,6 +56,45 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "tk421-island"
+    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+
+    // The open card closes on a click outside it or on Esc.
+    HyprlandFocusGrab {
+        windows: [win]
+        active: win.open
+        onCleared: win.pinned = false
+    }
+
+    Shortcut {
+        sequence: "Escape"
+        enabled: win.open
+        onActivated: win.pinned = false
+    }
+
+    Timer {
+        id: pauseGrace
+        interval: 60000
+    }
+
+    Connections {
+        target: Media
+
+        function onPlayingChanged() {
+            if (!Media.playing)
+                pauseGrace.restart()
+        }
+    }
+
+    // Live spectrum: cava reads what PipeWire plays, 48 bands at 60 fps, only while the music state or an open view
+    // shows and music plays.
+    Process {
+        running: (win.media || win.open) && Media.playing
+        command: ["cava", "-p", Quickshell.shellPath("island/cava.conf")]
+        stdout: SplitParser {
+            onRead: line => win.levels = WidgetLogic.parseFrame(line, win.bands, 1000)
+        }
+        onRunningChanged: if (!running) win.levels = Array(win.bands).fill(0)
+    }
 
     // Only the island itself takes input; the rest of the window is click-through.
     mask: Region { item: card }
@@ -66,6 +120,7 @@ PanelWindow {
         if (open) {
             hud = false
             Agenda.refreshIfStale()
+            calendarView.settle()
         } else {
             viewDate = clock.date
             selected = clock.date
@@ -91,9 +146,15 @@ PanelWindow {
     }
 
     Timer {
+        id: enterTimer
+        interval: 120      // passing over the island does nothing
+        onTriggered: win.hovered = true
+    }
+
+    Timer {
         id: closeTimer
-        interval: 180
-        onTriggered: win.hoverOpen = false
+        interval: 260
+        onTriggered: win.hovered = false
     }
 
     IpcHandler {
@@ -104,8 +165,10 @@ PanelWindow {
         }
 
         function tab(name: string): void {
-            if (name === "agenda" || name === "media")
-                win.tab = name
+            if (name === "agenda" || name === "calendar")
+                win.tab = "agenda"
+            else if (name === "media")
+                win.tab = "media"
         }
 
         function currentTab(): string {
@@ -167,8 +230,8 @@ PanelWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         y: 0
 
-        width: win.open ? 820 : win.notify ? 360 : win.pill ? 290 : win.hud ? 340 : win.playing ? 216 : 144
-        height: win.open ? 456 : win.notify ? toastView.height : win.pill || win.hud ? 52 : win.idleHeight
+        width: win.open ? (win.tab === "media" ? 720 : 820) : win.notify ? 360 : win.pill ? 290 : win.hud ? 340 : win.deck ? 600 : win.mini ? win.miniWidth : 144
+        height: win.open ? (win.tab === "media" ? 340 : 456) : win.notify ? toastView.height : win.pill || win.hud ? 52 : win.deck ? 132 : win.idleHeight
         radius: 18      // one radius in every state; leaves a straight wall below the flare in the idle pill (38 - 10 - 18)
         color: "transparent"
         clip: true
@@ -180,8 +243,8 @@ PanelWindow {
         Binding { target: Launch; property: "islandWidth"; value: card.width }
         Binding { target: Launch; property: "islandHeight"; value: card.height }
 
-        Behavior on width { Ease { duration: win.open ? 520 : 340 } }
-        Behavior on height { Ease { duration: win.open ? 520 : 340 } }
+        Behavior on width { Ease { duration: win.open || win.deck ? 520 : 340 } }
+        Behavior on height { Ease { duration: win.open || win.deck ? 520 : 340 } }
         Behavior on radius { Ease { duration: win.open ? 520 : 340 } }
 
         HoverHandler {
@@ -191,72 +254,269 @@ PanelWindow {
                     if (win.notify)
                         Notifications.toastHovered = true      // hovering a popup expands it, it does not open the card
                     else
-                        win.hoverOpen = true
+                        enterTimer.restart()      // hovering grows the music pill into the deck; only a click opens the card
                 } else {
                     Notifications.toastHovered = false
+                    enterTimer.stop()
                     closeTimer.restart()
+                    if (!Media.playing && pauseGrace.running)
+                        pauseGrace.restart()      // paused from the deck: keep it reachable a while longer
                 }
             }
         }
 
-        // Compact media activity: art on the left, equalizer on the right.
-        Rectangle {
-            x: 16
-            anchors.verticalCenter: parent.top
-            anchors.verticalCenterOffset: win.contentCenter
-            width: 22
-            height: 22
-            radius: 6
-            color: win.c.surfaceAlt
-            border.width: 1
-            border.color: win.c.border
-            clip: true
-            opacity: win.playing && !win.open && !win.hud && !win.pill && !win.notify ? 1 : 0
+        // A click on the island opens the card (the deck's buttons take their own clicks first), into the view of the
+        // part it lands on: the music pill's ends and the deck's left (cover, title) open media, the clock and date
+        // (and every other state) open the calendar. The zone under the pointer lights up faintly.
+        MouseArea {
+            id: openArea
 
-            Behavior on opacity { NumberAnimation { duration: 200 } }
+            // [x, y, width, height, tab] of the zone at x, for the current state.
+            function zoneAt(x) {
+                if (win.mini) {
+                    const w = win.miniWidth
+                    if (x < 47) return [6, 5, 38, 32, "media"]
+                    if (x >= w - 59) return [w - 58, 5, 52, 32, "media"]
+                    return [48, 5, w - 108, 32, "agenda"]
+                }
+                if (win.deck) {
+                    // The clock column plus 14 px each side and 10 px above and below; the music part takes the rest.
+                    const cx = deckView.x + deckTime.x - 14
+                    const cy = deckView.y + deckTime.y - 10
+                    return x < cx - 4 ? [8, 8, cx - 14, 110, "media"]
+                                      : [cx, cy, deckTime.width + 28, deckTime.height + 20, "agenda"]
+                }
+                return [0, 0, 0, 0, "agenda"]
+            }
 
-            Image {
-                anchors.fill: parent
-                source: Media.art
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                visible: status === Image.Ready
+            readonly property var zone: containsMouse && (win.mini || win.deck) ? zoneAt(mouseX) : null
+
+            anchors.fill: parent
+            z: -1
+            enabled: !win.open && !win.notify
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: mouse => {
+                enterTimer.stop()
+                if (mouse.button === Qt.MiddleButton) {
+                    Launch.toggleRequested()      // the middle button opens the launcher, as SUPER+Space does
+                    return
+                }
+                win.tab = zoneAt(mouse.x)[4]
+                win.pinned = true
+            }
+
+            Rectangle {
+                visible: openArea.zone !== null
+                x: openArea.zone ? openArea.zone[0] : 0
+                y: openArea.zone ? openArea.zone[1] : 0
+                width: openArea.zone ? openArea.zone[2] : 0
+                height: openArea.zone ? openArea.zone[3] : 0
+                radius: 12
+                color: Qt.rgba(1, 1, 1, 0.05)
             }
         }
 
-        Row {
-            id: eq
+        // 2. Music pill: cover thumb, clock and short date, a 9-bar spectrum mirrored around its centre line.
+        Item {
+            width: parent.width
+            height: win.idleHeight
+            opacity: win.mini ? 1 : 0
+            visible: opacity > 0
 
-            x: parent.width - width - 16      // width is 16: 4 bars of 2px + 3 gaps
-            anchors.verticalCenter: parent.top
-            anchors.verticalCenterOffset: win.contentCenter
-            spacing: 8 / 3
-            opacity: win.playing && !win.open && !win.hud && !win.pill && !win.notify ? 1 : 0
+            Behavior on opacity {
+                SequentialAnimation {
+                    PauseAnimation { duration: win.mini ? 140 : 0 }
+                    NumberAnimation { duration: win.mini ? 220 : 100 }
+                }
+            }
 
-            Behavior on opacity { NumberAnimation { duration: 200 } }
+            Cover {
+                x: 16
+                anchors.verticalCenter: parent.top
+                anchors.verticalCenterOffset: parent.height / 2
+                width: 24
+                height: 24
+                radius: 7
+            }
 
-            Repeater {
-                model: [900, 640, 780, 560]
+            Row {
+                id: miniClock
 
-                delegate: Item {
-                    required property int modelData
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.verticalCenter: parent.top
+                anchors.verticalCenterOffset: parent.height / 2 + 3      // +3: the digits' ink sits above the text box centre
+                spacing: 10
 
-                    width: 2
-                    height: 14
+                Text {
+                    anchors.baseline: miniDate.baseline
+                    renderType: Text.CurveRendering
+                    text: Qt.formatTime(clock.date, "HH:mm")
+                    color: win.c.text
+                    font.family: Theme.displayFont
+                    font.pixelSize: 16
+                    font.weight: Font.Medium
+                    font.letterSpacing: 1.4
+                }
+
+                Text {
+                    id: miniDate
+                    renderType: Text.CurveRendering
+                    text: Qt.locale("en_US").toString(clock.date, "ddd d MMM")
+                    color: win.c.muted
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 12
+                }
+            }
+
+            Spectrum {
+                x: parent.width - width - 16
+                anchors.verticalCenter: parent.top
+                anchors.verticalCenterOffset: parent.height / 2
+                width: 36
+                height: 18
+                levels: win.levels
+                bandOrder: [40, 24, 12, 4, 0, 6, 16, 28, 44]      // highs at the ends, bass in the middle
+                barWidth: 2
+            }
+        }
+
+        // 3. Now-playing deck (music + hover): cover, title, artist, transport and spectrum, a large clock and the date.
+        Item {
+            id: deckView
+
+            x: (parent.width - width) / 2
+            width: 600
+            height: 126      // 132 minus 6 px of bottom padding, as the idle pill
+            opacity: win.deck ? 1 : 0
+            visible: opacity > 0
+
+            Behavior on opacity {
+                SequentialAnimation {
+                    PauseAnimation { duration: win.deck ? 160 : 0 }
+                    NumberAnimation { duration: win.deck ? 240 : 90 }
+                }
+            }
+
+            Cover {
+                id: deckCover
+                x: 18
+                anchors.verticalCenter: parent.verticalCenter
+                width: 96
+                height: 96
+                radius: 14
+            }
+
+            Column {
+                id: deckTime
+                anchors.right: parent.right
+                anchors.rightMargin: 26
+                anchors.verticalCenter: parent.verticalCenter
+
+                Text {
+                    anchors.right: parent.right
+                    renderType: Text.CurveRendering
+                    text: Qt.formatTime(clock.date, "HH:mm")
+                    color: win.c.text
+                    font.family: Theme.displayFont
+                    font.pixelSize: 50
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: 1
+                }
+
+                Item { width: 1; height: 8 }
+
+                Text {
+                    anchors.right: parent.right
+                    renderType: Text.CurveRendering
+                    text: Qt.locale("en_US").toString(clock.date, "dddd").toUpperCase()
+                    color: win.c.text
+                    font.family: Theme.displayFont
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: 1.6
+                }
+
+                Item { width: 1; height: 4 }
+
+                Text {
+                    anchors.right: parent.right
+                    renderType: Text.CurveRendering
+                    text: Qt.locale("en_US").toString(clock.date, "d MMMM").toUpperCase()
+                    color: win.c.faint
+                    font.family: Theme.displayFont
+                    font.pixelSize: 11
+                    font.weight: Font.Medium
+                    font.letterSpacing: 1.4
+                }
+            }
+
+            Column {
+                x: deckCover.x + deckCover.width + 18
+                anchors.verticalCenter: parent.verticalCenter
+                width: deckTime.x - x - 40      // leaves room for both click zones' padding
+
+                Text {
+                    width: parent.width
+                    renderType: Text.CurveRendering
+                    text: Media.title
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: win.c.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 14
+                    font.weight: Font.DemiBold
+                }
+
+                Item { width: 1; height: 2 }
+
+                Text {
+                    width: parent.width
+                    renderType: Text.CurveRendering
+                    text: Media.artist
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: win.c.muted
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 13
+                }
+
+                Item { width: 1; height: 12 }
+
+                Row {
+                    x: -8
+                    width: parent.width + 8
+                    spacing: 6
+
+                    DeckButton { id: prevButton; glyph: "skip_previous"; onClicked: Media.previous() }
+                    DeckButton { glyph: Media.playing ? "pause" : "play_arrow"; main: true; onClicked: Media.toggle() }
+                    DeckButton { id: nextButton; glyph: "skip_next"; onClicked: Media.next() }
+
+                    Spectrum {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - 3 * 32 - 3 * 6 - 8
+                        height: 28
+                        levels: win.levels
+                        bandOrder: Array.from({ length: 24 }, (_, i) => 2 * i)      // every other of cava's 48 bands
+                        barWidth: Math.max(2, (width - 6 * 23) / 24)
+                    }
+                }
+
+                Item { width: 1; height: 10 }
+
+                // Track progress, as wide as the transport row so the column ends on one edge.
+                Rectangle {
+                    width: parent.width
+                    height: 2
+                    radius: 1
+                    color: win.c.surfaceAlt
 
                     Rectangle {
-                        id: bar
-                        anchors.bottom: parent.bottom
-                        width: 2
-                        height: 14 * 0.3
-                        color: win.c.text
-
-                        SequentialAnimation on height {
-                            running: win.playing && eq.opacity > 0
-                            loops: Animation.Infinite
-                            NumberAnimation { to: 14; duration: modelData; easing.type: Easing.InOutSine }
-                            NumberAnimation { to: 4; duration: modelData; easing.type: Easing.InOutSine }
-                        }
+                        width: Media.length > 0 ? parent.width * Math.max(0, Math.min(1, Media.position / Media.length)) : 0
+                        height: parent.height
+                        radius: 1
+                        color: win.c.muted
                     }
                 }
             }
@@ -268,12 +528,13 @@ PanelWindow {
             id: time
 
             anchors.horizontalCenter: parent.horizontalCenter
-            y: win.open ? 22 : 7      // 7 puts the Orbitron digits' ink at the pill's vertical centre
-            scale: win.open ? 1 : 0.66
+            y: win.open ? 20 : 7      // 7 puts the Orbitron digits' ink at the pill's vertical centre; 20 the views' header row
+            scale: win.open ? 0.7 : 0.66
             transformOrigin: Item.Top
-            opacity: (win.hud || win.pill || win.notify) && !win.open ? 0 : 1
+            opacity: (win.hud || win.pill || win.notify || win.media) && !win.open ? 0 : 1
             textFormat: Text.RichText
-            text: Qt.formatTime(clock.date, "HH:mm") + "<font color=\"" + win.c.muted + "\">:" + Qt.formatTime(clock.date, "ss") + "</font>"
+            // The open views show HH:mm only, as in the prototype; the idle pill keeps the muted seconds.
+            text: Qt.formatTime(clock.date, "HH:mm") + (win.open ? "" : "<font color=\"" + win.c.muted + "\">:" + Qt.formatTime(clock.date, "ss") + "</font>")
             color: win.c.text
             font.family: Theme.displayFont
             font.pixelSize: 30
@@ -283,27 +544,6 @@ PanelWindow {
             Behavior on y { Ease { duration: win.open ? 520 : 340 } }
             Behavior on scale { Ease { duration: win.open ? 520 : 340 } }
             Behavior on opacity { NumberAnimation { duration: 200 } }
-        }
-
-        Text {
-            renderType: Text.CurveRendering
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: win.open ? 62 : 66
-            text: Qt.locale("en_US").toString(clock.date, "dddd, d MMMM")
-            color: win.c.muted
-            font.family: Theme.fontFamily
-            font.pixelSize: 14
-            font.weight: Font.Medium
-            property real shown: win.open ? 1 : 0
-            opacity: shown * win.reveal(80)
-
-            Behavior on y { Ease { duration: 420 } }
-            Behavior on shown {
-                SequentialAnimation {
-                    PauseAnimation { duration: win.open ? 160 : 0 }
-                    NumberAnimation { duration: win.open ? 320 : 60 }
-                }
-            }
         }
 
         // Volume HUD (brightness will reuse it once a backend exists).
@@ -464,82 +704,15 @@ PanelWindow {
             }
         }
 
-        // Tab switcher: a segmented pill in the top-left corner, level with the clock; the highlight slides.
-        // Closing: the card collapses fast (ease-out). Each piece of content also fades with the card's height
-        // (`reveal`), so it is gone by the time the card gets smaller than it, instead of poking out of the silhouette.
-        Item {
-            id: switcher
-
-            x: 24
-            y: 24
-            width: switcherRow.implicitWidth + 8
-            height: 36
-            property real shown: win.open ? 1 : 0
-            opacity: shown * win.reveal(60)
-            visible: opacity > 0
-
-            Behavior on shown {
-                SequentialAnimation {
-                    PauseAnimation { duration: win.open ? 200 : 0 }
-                    NumberAnimation { duration: win.open ? 320 : 60 }
-                }
-            }
-
-            Rectangle {
-                anchors.fill: parent
-                radius: height / 2
-                color: Qt.rgba(1, 1, 1, 0.06)
-            }
-
-            Rectangle {
-                readonly property Item current: win.tab === "agenda" ? calendarTab : mediaTab
-
-                x: 4 + current.x
-                y: 4
-                width: current.width
-                height: 28
-                radius: 14
-                color: Qt.rgba(1, 1, 1, 0.14)
-
-                Behavior on x { Ease { duration: 320 } }
-                Behavior on width { Ease { duration: 320 } }
-            }
-
-            Row {
-                id: switcherRow
-
-                x: 4
-                y: 4
-
-                SegTab {
-                    id: calendarTab
-                    glyph: "calendar_today"
-                    label: "Calendar"
-                    active: win.tab === "agenda"
-                    onClicked: win.tab = "agenda"
-                }
-
-                SegTab {
-                    id: mediaTab
-                    glyph: "music_note"
-                    label: "Media"
-                    active: win.tab === "media"
-                    live: Media.playing
-                    onClicked: win.tab = "media"
-                }
-            }
-        }
-
-        // Expanded body: two panes (agenda: calendar | agenda, media), cross-faded. Opening un-blurs it, as in the prototype.
+        // Open views: calendar and media, cross-faded and centred while the card re-sizes between them. Each piece
+        // fades with the card's height (`reveal`) so nothing pokes out of the collapsing silhouette; opening un-blurs it.
         Item {
             id: body
 
             property real veil: win.open ? 0 : 1      // 1 = blurred, 0 = sharp
-
-            y: 100
-            width: parent.width
-            height: 332
             property real shown: win.open ? 1 : 0
+
+            anchors.fill: parent
             opacity: shown * win.reveal(140)
             scale: win.open ? 1 : 0.97
             transformOrigin: Item.Top
@@ -567,52 +740,42 @@ PanelWindow {
                 }
             }
 
-            Item {
-                id: agendaView
+            CalendarView {
+                id: calendarView
 
-                width: parent.width
-                height: parent.height
-                x: win.tab === "agenda" ? 0 : -24
+                x: (parent.width - width) / 2
+                today: clock.date
+                viewDate: win.viewDate
+                selected: win.selected
+                levels: win.levels
                 opacity: win.tab === "agenda" ? 1 : 0
                 visible: opacity > 0
+                onPicked: day => win.selected = day
+                onViewed: month => win.viewDate = month
+                onJump: win.tab = "media"
 
-                Behavior on x { Ease { duration: 320 } }
-                Behavior on opacity { NumberAnimation { duration: 180 } }
-
-                CalendarPane {
-                    x: 28
-                    today: clock.date
-                    viewDate: win.viewDate
-                    selected: win.selected
-                    onPicked: day => win.selected = day
-                    onViewed: month => win.viewDate = month
-                }
-
-                Rectangle {
-                    x: 28 + 308 + 28
-                    y: 6
-                    width: 1
-                    height: parent.height - 12
-                    color: Qt.rgba(1, 1, 1, 0.08)
-                }
-
-                AgendaPane {
-                    x: 28 + 308 + 28 + 1 + 28
-                    width: parent.width - x - 28
-                    today: clock.date
-                    selected: win.selected
+                Behavior on opacity {
+                    SequentialAnimation {
+                        PauseAnimation { duration: win.tab === "agenda" ? 160 : 0 }
+                        NumberAnimation { duration: win.tab === "agenda" ? 260 : 120 }
+                    }
                 }
             }
 
-            MediaPane {
-                x: win.tab === "media" ? 28 : 28 + 24
-                width: parent.width - 56
-                height: parent.height
+            MediaView {
+                x: (parent.width - width) / 2
+                today: clock.date
+                levels: win.levels
                 opacity: win.tab === "media" ? 1 : 0
                 visible: opacity > 0
+                onJump: win.tab = "agenda"
 
-                Behavior on x { Ease { duration: 320 } }
-                Behavior on opacity { NumberAnimation { duration: 180 } }
+                Behavior on opacity {
+                    SequentialAnimation {
+                        PauseAnimation { duration: win.tab === "media" ? 160 : 0 }
+                        NumberAnimation { duration: win.tab === "media" ? 260 : 120 }
+                    }
+                }
             }
         }
     }

@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TK-421 Island Now Playing</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;800;900&family=Orbitron:wght@500;600;800&display=swap" rel="stylesheet">
+<style>
+  /* Island "now playing" (2026-11-12), after the impasto reference the user sent (r/unixporn, andreumassanet/impasto).
+     The media pill (216 x 42) becomes a wide now-playing deck: cover art left, title / artist / transport in the middle,
+     a large clock with weekday and date right. Same ink silhouette as today (concave 10 px flares at the top edge,
+     18 px bottom corners, hairline), same hover behaviour: it grows into the 820 x 456 card.
+        ╭──────────────────────────────────────────────────────╮
+        │ ┌──────┐  Just the Two of Us                00:15     │
+        │ │ art  │  Grover Washington, Jr.            TUESDAY    │
+        │ └──────┘  ⏮  ⏸  ⏭                       20 OCTOBER   │
+        ╰──────────────────────────────────────────────────────╯
+     Four states: 1 idle (no player): the 144 x 42 clock pill; 2 playing: a 300 x 42 pill (cover thumb, clock + short date,
+     live spectrum mirrored around its centre line); 3 playing + hover: the 600 x 132 deck above; 4 open (after a click, any state): the 820 x 456 card,
+     closed by a click outside or Esc. Hover never opens the card any more. Palette: ink, hairline, text, muted, faint; no hue.
+     The clock face is switchable here (Orbitron as today, or Geist Black as in the reference). */
+  :root {
+    color-scheme: dark;
+    --ink: #000;
+    --line: rgba(255, 255, 255, 0.09);
+    --text: #e8e6e3;
+    --muted: #8e8b88;
+    --faint: #75737a;
+    --chip: #1a1a21;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --ui: "Geist", sans-serif;
+    --display: "Orbitron", "Geist", sans-serif;
+    --clock: var(--display);
+  }
+  body.geist { --clock: "Geist", sans-serif; }
+  @font-face { font-family: "MS"; src: url("file:///usr/share/fonts/TTF/MaterialSymbolsSharp[FILL,GRAD,opsz,wght].ttf"); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: #050505; font: 13px/1.4 var(--ui); color: var(--text); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  :focus-visible { outline: 1px solid #7d8db0; outline-offset: 2px; }
+  .ms { font: 16px/1 "MS"; font-variation-settings: "FILL" 0, "wght" 300, "GRAD" 0, "opsz" 24; display: inline-block; width: 1em; height: 1em; overflow: hidden; user-select: none; }
+  .ms.f { font-variation-settings: "FILL" 1, "wght" 300, "GRAD" 0, "opsz" 24; }
+
+  .wall { position: fixed; inset: 0; background: url("wallpaper.jpg") center / cover no-repeat; filter: brightness(0.85); }
+
+  /* ---------- bar context ---------- */
+  .pill { position: fixed; top: 4px; height: 30px; display: flex; align-items: center; gap: 12px; padding: 0 16px; background: var(--ink); border: 1px solid var(--line); border-radius: 15px; color: #b5bac3; z-index: 2; }
+  .pill.ws { left: 30px; font: 500 10px/1 var(--display); letter-spacing: 0.4px; color: var(--faint); }
+  .pill.ws b { color: var(--text); font-weight: 500; }
+  .pill.tools { right: 30px; }
+
+  /* ---------- controls ---------- */
+  .ctl { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; z-index: 5; }
+  .seg { display: flex; gap: 2px; padding: 3px; background: #000; border-radius: 15px; border: 1px solid var(--line); }
+  .seg button { padding: 6px 11px; border-radius: 12px; font: 500 9.5px/1 var(--display); letter-spacing: 0.16em; color: var(--muted); }
+  .seg button.on { background: var(--chip); color: var(--text); }
+
+  /* ---------- island ---------- */
+  .island { position: fixed; top: 0; left: 50%; z-index: 3; }
+  .island svg { position: absolute; left: 0; top: 0; overflow: visible; }
+  .body { position: absolute; top: 0; overflow: hidden; }
+  .layer { position: absolute; inset: 0; opacity: 0; transition: opacity 220ms var(--ease); pointer-events: none; }
+  .layer.on { opacity: 1; pointer-events: auto; transition-delay: 160ms; }
+
+  .hint { position: fixed; bottom: 74px; left: 50%; transform: translateX(-50%); z-index: 5; font-size: 12px; background: #000; border: 1px solid var(--line); padding: 5px 12px; border-radius: 15px; white-space: nowrap; }
+  .idle { display: grid; place-items: center; padding-bottom: 4px; font: 500 30px/1 var(--display); letter-spacing: 2px; }
+  .idle small { font: inherit; color: var(--muted); }
+  .idle .t { font-size: 18px; letter-spacing: 1.6px; }
+
+  /* 2. playing pill: 252 x 42 */
+  .mini { display: flex; align-items: center; gap: 12px; padding: 0 16px 4px 12px; }
+  .mini .thumb { flex: none; width: 24px; height: 24px; border-radius: 7px; background: url("wallpaper.jpg") 62% 70% / 420% no-repeat; box-shadow: inset 0 0 0 1px var(--line); transition: filter 300ms; }
+  .mini .thumb.paused { filter: grayscale(1) brightness(0.7); }
+  .mini .clk { flex: 1; display: flex; align-items: baseline; justify-content: center; gap: 10px; font: 500 16px/1 var(--display); letter-spacing: 1.4px; }
+  .mini .clk small { font: 500 12px/1 var(--ui); letter-spacing: 0; color: var(--muted); }
+  body.geist .mini .clk { font: 800 17px/1 var(--ui); letter-spacing: 0; }
+  #specMini { flex: none; width: 36px; height: 18px; }
+
+  /* 3. playing + hover: 600 x 132 */
+  .np { display: flex; align-items: center; gap: 18px; padding: 0 26px 6px 18px; }
+  .art { flex: none; width: 96px; height: 96px; border-radius: 14px; overflow: hidden; position: relative; background: #111; box-shadow: inset 0 0 0 1px var(--line); }
+  .art .img { position: absolute; inset: 0; background: url("wallpaper.jpg") 62% 70% / 420% no-repeat; transition: filter 300ms; }
+  .art.paused .img { filter: grayscale(1) brightness(0.7); }
+  .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .title { font: 600 14px/1.25 var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .artist { font: 400 13px/1.25 var(--ui); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tx { display: flex; align-items: center; gap: 6px; margin: 12px 0 0 -8px; }
+  .tx button { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--muted); transition: background-color 120ms, color 120ms; }
+  .tx button:hover { background: var(--chip); color: var(--text); }
+  .tx button.main { color: var(--text); }
+  .tx button.main .ms { font-size: 22px; }
+  /* live spectrum: QML reads `cava` (raw ascii, like widgets/AudioWidget), 24 bands; here a fake signal */
+  #spec { flex: 1; min-width: 0; height: 28px; margin-left: 14px; }
+  .bar { height: 2px; margin-top: 10px; width: 180px; background: var(--chip); border-radius: 1px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--muted); }
+  .time { flex: none; text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
+  .big { font: 600 50px/1 var(--clock); letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+  body.geist .big { font-weight: 900; font-size: 56px; letter-spacing: -0.5px; }
+  .day { margin-top: 8px; font: 600 13px/1 var(--display); letter-spacing: 1.6px; }
+  .date { margin-top: 4px; font: 500 11px/1 var(--display); letter-spacing: 1.4px; color: var(--faint); }
+  body.geist .day { font: 900 17px/1 var(--ui); letter-spacing: 0; margin-top: 6px; }
+  body.geist .date { font: 800 13px/1 var(--ui); letter-spacing: 0; color: var(--muted); margin-top: 2px; }
+
+  .open { padding: 24px 28px; color: var(--faint); }
+  .open h4 { font: 500 10px/1 var(--display); letter-spacing: 0.2em; color: var(--text); margin-bottom: 18px; }
+  .open i { display: block; height: 8px; margin-bottom: 14px; background: #121216; border-radius: 4px; }
+
+  @media (prefers-reduced-motion: reduce) { .layer { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wall"></div>
+
+<div class="pill ws"><b>I</b><span>II</span><span>III</span><span>IV</span><span>V</span></div>
+<div class="pill tools"><span class="ms">wifi</span><span class="ms">volume_up</span><span class="ms">notifications</span><span class="ms">power_settings_new</span></div>
+
+<div class="island" id="island">
+  <svg id="svg"><path id="fill" fill="#000"/><path id="edge" fill="none" stroke="rgba(255,255,255,.09)"/></svg>
+  <div class="body" id="body">
+    <div class="layer idle" id="idle"><span class="t" id="idleClock"></span></div>
+    <div class="layer mini" id="mini"><div class="thumb" id="thumb"></div><span class="clk" id="miniClock"></span><canvas id="specMini" width="72" height="36" aria-hidden="true"></canvas></div>
+    <div class="layer np" id="np">
+      <div class="art" id="art"><div class="img"></div></div>
+      <div class="meta">
+        <div class="title">Just the Two of Us</div>
+        <div class="artist">Grover Washington, Jr.</div>
+        <div class="tx">
+          <button aria-label="Previous"><span class="ms f">skip_previous</span></button>
+          <button class="main" id="pp" aria-label="Pause"><span class="ms f" id="ppIcon">pause</span></button>
+          <button aria-label="Next"><span class="ms f">skip_next</span></button>
+          <canvas id="spec" width="440" height="56" aria-hidden="true"></canvas>
+        </div>
+        <div class="bar"><i id="prog"></i></div>
+      </div>
+      <div class="time">
+        <div class="big" id="big"></div>
+        <div class="day" id="day"></div>
+        <div class="date" id="date"></div>
+      </div>
+    </div>
+    <div class="layer open" id="open"><h4>AGENDA · MEDIA</h4><i style="width:40%"></i><i style="width:70%"></i><i style="width:55%"></i><i style="width:62%"></i></div>
+  </div>
+</div>
+
+<div class="hint" id="hint"></div>
+<div class="ctl">
+  <div class="seg" id="stateSeg"><button data-v="idle">1 IDLE</button><button data-v="mini" class="on">2 PLAYING</button><button data-v="np">3 HOVER</button><button data-v="open">4 OPEN</button></div>
+  <div class="seg" id="fontSeg"><button data-v="orbitron" class="on">ORBITRON</button><button data-v="geist">GEIST BLACK</button></div>
+</div>
+
+<script>
+  const F = 10, R = 18;
+  const SIZES = { idle: [144, 42], mini: [300, 42], np: [600, 132], open: [820, 456] };
+  let cur = [300, 42], shown = "mini", anim = null;
+  let music = true, hover = false, opened = false, forced = null;   // forced: a state picked from the buttons below
+
+  function want() {
+    if (forced) return forced;
+    if (opened) return "open";
+    return music ? (hover ? "np" : "mini") : "idle";
+  }
+  // Island silhouette: concave flares at the top edge, rounded bottom corners. Total width w + 2F.
+  function paths(w, h) {
+    const W = w + 2 * F, r = Math.min(R, h - F, w / 2);
+    const fill = `M0,0 A${F},${F} 0 0 1 ${F},${F} L${F},${h - r} A${r},${r} 0 0 0 ${F + r},${h} L${F + w - r},${h} A${r},${r} 0 0 0 ${F + w},${h - r} L${F + w},${F} A${F},${F} 0 0 1 ${W},0 Z`;
+    const edge = `M0,0.5 A${F - .5},${F - .5} 0 0 1 ${F - .5},${F} L${F + .5},${h - r} A${r - .5},${r - .5} 0 0 0 ${F + r},${h - .5} L${F + w - r},${h - .5} A${r - .5},${r - .5} 0 0 0 ${F + w - .5},${h - r} L${F + w - .5},${F} A${F - .5},${F - .5} 0 0 1 ${W},0.5`;
+    return { fill, edge, W };
+  }
+  function draw(w, h) {
+    const p = paths(w, h), isl = document.getElementById("island"), svg = document.getElementById("svg"), body = document.getElementById("body");
+    svg.setAttribute("width", p.W); svg.setAttribute("height", h);
+    document.getElementById("fill").setAttribute("d", p.fill);
+    document.getElementById("edge").setAttribute("d", p.edge);
+    isl.style.width = p.W + "px"; isl.style.height = h + "px"; isl.style.marginLeft = -p.W / 2 + "px";
+    body.style.left = F + "px"; body.style.width = w + "px"; body.style.height = h + "px";
+  }
+  const ease = t => 1 - Math.pow(1 - t, 3.2);
+  function go(next) {
+    if (next === shown) return;
+    const from = cur.slice(), to = SIZES[next];
+    const dur = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : (to[1] >= cur[1] && to[0] >= cur[0] ? 520 : 340);
+    shown = next;
+    for (const id of ["idle", "mini", "np", "open"]) document.getElementById(id).classList.toggle("on", id === next);
+    cancelAnimationFrame(anim);
+    const t0 = performance.now();
+    (function step(now) {
+      const t = dur ? Math.min(1, (now - t0) / dur) : 1, k = ease(t);
+      cur = [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k];
+      draw(cur[0], cur[1]);
+      if (t < 1) anim = requestAnimationFrame(step);
+    })(t0);
+  }
+  const HINTS = {
+    idle: "1 · No player: the clock pill. Click opens the card.",
+    mini: "2 · Playing: hover the island to see the deck",
+    np: "3 · Hover: the deck. Click anywhere but the buttons to open",
+    open: "4 · Open: click outside or press Esc to close",
+  };
+  function update() {
+    const s = want(); go(s);
+    document.getElementById("hint").textContent = HINTS[s];
+    document.querySelectorAll("#stateSeg button").forEach(x => x.classList.toggle("on", x.dataset.v === s));
+  }
+
+  // real behaviour: hover grows the deck (short delay so passing over it does nothing), a click opens the card
+  const isl = document.getElementById("island");
+  let hoverT;
+  isl.addEventListener("mouseenter", () => { clearTimeout(hoverT); hoverT = setTimeout(() => { hover = true; update(); }, 120); });
+  isl.addEventListener("mouseleave", () => { clearTimeout(hoverT); hoverT = setTimeout(() => { hover = false; update(); }, 260); });
+  isl.addEventListener("click", e => { if (e.target.closest("button") || opened) return; forced = null; opened = true; update(); });
+  document.addEventListener("click", e => { if (opened && !isl.contains(e.target) && !e.target.closest(".ctl")) { opened = false; hover = false; update(); } });
+  addEventListener("keydown", e => { if (e.key === "Escape" && opened) { opened = false; update(); } });
+
+  function seg(id) { return document.querySelector(`#${id} .on`).dataset.v; }
+  document.getElementById("stateSeg").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const v = b.dataset.v; opened = v === "open"; music = v !== "idle"; hover = false;
+    forced = v === "np" ? "np" : null;      // the hover state is held while picked from here
+    update();
+  });
+  document.getElementById("fontSeg").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    document.querySelectorAll("#fontSeg button").forEach(x => x.classList.toggle("on", x === b));
+    document.body.classList.toggle("geist", b.dataset.v === "geist");
+  });
+
+  let playing = true, pos = 61;
+  document.getElementById("pp").addEventListener("click", e => {
+    e.stopPropagation(); playing = !playing;
+    document.getElementById("ppIcon").textContent = playing ? "pause" : "play_arrow";
+    document.getElementById("art").classList.toggle("paused", !playing);
+    document.getElementById("thumb").classList.toggle("paused", !playing);
+  });
+
+  function tick() {
+    const d = new Date(), p = n => String(n).padStart(2, "0");
+    const hm = `${p(d.getHours())}:${p(d.getMinutes())}`;
+    document.getElementById("idleClock").innerHTML = `${hm}<small>:${p(d.getSeconds())}</small>`;
+    document.getElementById("big").textContent = hm;
+    document.getElementById("miniClock").innerHTML = hm + "<small>" + d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "") + "</small>";
+    document.getElementById("day").textContent = d.toLocaleDateString("en-GB", { weekday: "long" }).toUpperCase();
+    document.getElementById("date").textContent = d.toLocaleDateString("en-GB", { day: "numeric", month: "long" }).toUpperCase();
+    if (playing) pos = (pos + 1) % 238;
+    document.getElementById("prog").style.width = (pos / 238 * 100) + "%";
+  }
+  tick(); setInterval(tick, 1000);
+
+  // Fake "music": a kick on every beat (bass), a snare on 2 and 4 (mids), noisy hats (highs). Bars rise fast, fall slowly,
+  // like cava's own smoothing. Paused: they sink to a flat 1 px floor.
+  const N = 24, lvl = new Float32Array(N), cv = document.getElementById("spec"), cx = cv.getContext("2d");
+  function spectrum(now) {
+    const bpm = 98, beat = now / 60000 * bpm, ph = beat % 1, bar = Math.floor(beat) % 4;
+    const kick = Math.exp(-ph * 7), snare = (bar % 2 === 1) ? Math.exp(-ph * 9) : 0;
+    for (let i = 0; i < N; i++) {
+      const f = i / (N - 1);
+      let v = 0;
+      if (playing) {
+        v = kick * Math.exp(-f * 6) * 0.95
+          + snare * Math.exp(-Math.pow((f - 0.4) / 0.18, 2)) * 0.7
+          + (0.25 + 0.2 * Math.sin(now / 900 + i * 0.7)) * (1 - f * 0.6) * 0.6
+          + Math.random() * 0.18 * f;
+      }
+      v = Math.min(1, v);
+      lvl[i] = v > lvl[i] ? v : lvl[i] * 0.86 + v * 0.14;
+    }
+    const W = cv.width, H = cv.height, gap = 6, bw = (W - gap * (N - 1)) / N;
+    cx.clearRect(0, 0, W, H);
+    cx.fillStyle = getComputedStyle(document.body).getPropertyValue("--muted");
+    for (let i = 0; i < N; i++) {
+      const h = Math.max(4, Math.round(lvl[i] * H));
+      cx.beginPath(); cx.roundRect(i * (bw + gap), (H - h) / 2, bw, h, bw / 2); cx.fill();
+    }
+    const m = document.getElementById("specMini"), mx = m.getContext("2d"), bands = [20, 12, 6, 2, 0, 3, 8, 14, 22];   // highs at the ends, bass in the middle
+    const mw = 4, mg = (m.width - mw * bands.length) / (bands.length - 1);
+    mx.clearRect(0, 0, m.width, m.height); mx.fillStyle = cx.fillStyle;
+    bands.forEach((i, g) => {
+      const h = Math.max(4, Math.round(lvl[i] * m.height));
+      mx.beginPath(); mx.roundRect(g * (mw + mg), (m.height - h) / 2, mw, h, mw / 2); mx.fill();
+    });
+    requestAnimationFrame(spectrum);
+  }
+  requestAnimationFrame(spectrum);
+  draw(...cur); document.getElementById("mini").classList.add("on"); update();
+</script>
+</body>
+</html>

@@ -17,6 +17,9 @@ Singleton {
     property real islandWidth: 144
     property real islandHeight: 42
 
+    // A middle click on the island asks for the launcher, the same toggle as SUPER+Space (launcher/Launcher.qml listens).
+    signal toggleRequested()
+
     property var history: ({})
 
     function record(id) {
