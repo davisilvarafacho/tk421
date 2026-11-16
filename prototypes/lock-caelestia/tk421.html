@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TK-421 Lock</title>
+<!--
+  The Caelestia lock layout (index.html, a 1:1 copy) dressed in the TK-421 shell language:
+  ink card with the island's hairline, graphite tiles, no hue, Orbitron only for the clock and labels,
+  Geist for UI, Monaspace Neon for the fetch, Material Symbols Sharp 300, the shell's own marks
+  (Death Star, helmet, Isoflow tower) in place of Caelestia's logo, avatar and dino.
+  Same geometry (0.7 x screen height, 16:9, 600 px centre column x centerScale) and the same animations.
+-->
+<style>
+@font-face { font-family: "MSS"; src: local("Material Symbols Sharp"); }
+
+:root {
+  /* Theme.imperial + the launcher's steel (no hue) */
+  --ink: #000000;
+  --hairline: rgba(255, 255, 255, 0.09);
+  --tile: #0C0B0D;          /* imperial.surface */
+  --tileHi: #121216;
+  --alt: #1A1A21;           /* imperial.surfaceAlt (hover chip, tonal buttons) */
+  --border: #3F3E44;
+  --text: #E8E6E3;
+  --muted: #8E8B88;
+  --faint: #75737A;
+  --white: #F2F0ED;
+  --steel: #B9B6B2;
+  --danger: #D9808A;        /* imperial.dangerText, only for the wrong-password line */
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spatial: cubic-bezier(0.38, 1.21, 0.22, 1);
+  --ease-fast-spatial: cubic-bezier(0.42, 1.67, 0.21, 0.9);
+  --ease-effects: cubic-bezier(0.34, 0.8, 0.34, 1);
+
+  --ui: "Geist", system-ui, sans-serif;
+  --display: "Orbitron", "Geist", sans-serif;
+  --mono: "Monaspace Neon", "JetBrains Mono", ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #050505; overflow: hidden; color: var(--text); font-family: var(--ui); }
+
+.ms {
+  font-family: "MSS", "Material Symbols Sharp";
+  font-weight: normal; font-style: normal; line-height: 1; letter-spacing: normal;
+  text-transform: none; display: inline-block; white-space: nowrap; direction: ltr;
+  font-feature-settings: "liga";
+  font-variation-settings: "FILL" 0, "wght" 300, "GRAD" 0, "opsz" 24;
+  user-select: none;
+}
+.label { font-family: var(--display); text-transform: uppercase; letter-spacing: .2em; font-weight: 500; }
+
+/* ---------- stage ---------- */
+#viewport { position: fixed; inset: 0; display: grid; place-items: center; }
+#stage { position: relative; overflow: hidden; transform-origin: center; background: #000; }
+
+#bg { position: absolute; inset: 0; opacity: 0; }
+#bg .img { position: absolute; inset: 0; background: center / cover no-repeat; filter: brightness(.75); transition: filter .4s, inset .4s; }
+#stage.blur #bg .img { inset: -64px; filter: brightness(.6) blur(32px); }
+#desktop { position: absolute; inset: 0; background: center / cover no-repeat; }
+#desktop .hint {
+  position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%);
+  font: 500 15px var(--ui); color: var(--text); background: var(--ink); border: 1px solid var(--hairline); padding: 10px 20px; border-radius: 999px;
+}
+
+#lockContent { position: absolute; left: 50%; top: 50%; width: 256px; height: 256px; transform: translate(-50%, -50%) rotate(180deg) scale(0); }
+#lockBg { position: absolute; inset: 0; background: var(--ink); border: 1px solid var(--hairline); border-radius: 64px; box-shadow: 0 18px 60px rgba(0,0,0,.55); }
+#lockIcon { position: absolute; left: 50%; top: 50%; width: 150px; height: 150px; transform: translate(-50%, -50%) rotate(180deg); }
+#content { position: absolute; left: 50%; top: 50%; display: flex; gap: 40px; opacity: 0; transform: translate(-50%, -50%) scale(0); }
+.col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+
+.card { background: var(--tile); border: 1px solid var(--hairline); border-radius: 18px; position: relative; }
+.cardLabel { font-size: 11px; color: var(--faint); }
+
+/* ---------- cava (the island's spectrum: muted round bars mirrored around the centre line) ---------- */
+#cava { padding: 18px 22px 16px; display: flex; flex-direction: column; gap: 10px; }
+#cava .head, #cava .foot { display: flex; justify-content: space-between; align-items: baseline; }
+#cava .state { font-size: 12px; color: var(--faint); transition: color .3s; }
+#cava.live .state { color: var(--text); }
+#cava .cstage { position: relative; height: 150px; }
+#cava .bars { position: absolute; left: 0; right: 0; top: 50%; height: 112px; transform: translateY(-50%); display: flex; justify-content: space-between; align-items: center; transition: opacity .5s var(--ease-standard); }
+#cava .idle { position: absolute; inset: 0; opacity: 0; transform: translateY(8px); transition: opacity .6s var(--ease-standard), transform .6s var(--ease-standard); pointer-events: none; }
+#cava.silent .idle { opacity: 1; transform: none; }
+#cava.silent .bars { opacity: 0; }
+#cava .idle .floor { position: absolute; left: 50%; bottom: -2px; width: 360px; transform: translateX(-50%); }
+#cava .idle .speakers { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* standby lamps: a slow breath, the speakers are on but nothing plays */
+#cava .led { fill: #F2F0ED; animation: standby 3.6s ease-in-out infinite; }
+@keyframes standby { 0%, 100% { opacity: .18 } 50% { opacity: .95 } }
+/* a still, dotted sound ring at each foot: the place the waves would come from */
+#cava .hush { fill: none; stroke: rgba(242,240,237,.16); stroke-width: 1; stroke-dasharray: 2 5; }
+#cava .bars i { display: block; width: 3px; height: 2px; border-radius: 2px; background: var(--muted); }
+#cava .bars::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(255,255,255,.04); }
+#cava .foot { font-size: 11px; color: #3F3E44; }
+
+/* ---------- fetch ---------- */
+#fetch { padding: 24px 26px; display: flex; flex-direction: column; gap: 8px; }
+#fetch .mono { font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+#fetch .mono b { font-weight: 400; color: var(--faint); }
+#fetch .row1 { display: flex; align-items: center; gap: 12px; }
+#fetch .prompt { background: var(--white); color: var(--ink); border-radius: 8px; padding: 6px 10px; line-height: 1; font-weight: 600; }
+#fetch .body { display: flex; gap: 26px; align-items: center; }
+#fetch .logo { width: 116px; height: 116px; flex: none; opacity: .92; }
+#fetch .logo.small { width: 26px; height: 26px; }
+#fetch .lines { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 11px; padding: 12px 0; }
+#fetch .boxes { display: flex; gap: 20px; justify-content: center; margin-top: 8px; }
+#fetch .boxes i { width: 26px; height: 26px; border-radius: 7px; display: block; border: 1px solid var(--hairline); }
+
+/* ---------- media ---------- */
+#media { flex: 1; overflow: hidden; display: flex; align-items: center; }
+#media .art { position: absolute; inset: 0; background: center / cover; opacity: 0; filter: grayscale(1); transition: opacity 1s var(--ease-standard); }
+#media .art::after { content: ""; position: absolute; inset: 0; background: var(--ink); opacity: .72; }
+#media.playing .art { opacity: 1; }
+#media .inner { position: relative; width: 100%; padding: 0 26px; display: flex; flex-direction: column; gap: 4px; align-items: center; }
+#media .title { font-size: 18px; font-weight: 600; color: var(--white); width: 100%; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#media .artist { font-size: 14px; color: var(--muted); width: 100%; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#media .btns { display: flex; gap: 6px; margin-top: 14px; }
+.ibtn {
+  height: 50px; min-width: 50px; border-radius: 999px; border: 1px solid var(--hairline); display: grid; place-items: center; cursor: pointer;
+  background: var(--alt); color: var(--text);
+  transition: border-radius .35s var(--ease-fast-spatial), background-color .2s, color .2s;
+}
+.ibtn .ms { font-size: 22px; }
+.ibtn.main { width: 88px; }
+.ibtn.main.checked { background: var(--white); color: var(--ink); border-radius: 14px; }
+.ibtn.main.checked .ms { font-variation-settings: "FILL" 1, "wght" 300; }
+.ibtn:not([disabled]):hover { background: #22222a; }
+.ibtn.main.checked:hover { background: #fff; }
+.ibtn:active { border-radius: 12px; }
+.ibtn[disabled] { background: transparent; color: #3F3E44; cursor: default; }
+
+/* ---------- center ---------- */
+#center { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+#clock { position: relative; margin-top: 30px; display: flex; font-family: var(--display); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+#clock span { display: block; }
+#clock .h { color: var(--white); }
+#clock .m { color: var(--faint); }
+#date { font-size: 15px; color: var(--muted); letter-spacing: .32em; margin-right: -.32em; }
+#pfp { position: relative; display: grid; place-items: center; }
+#pfp svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#pfp img { position: relative; opacity: .9; }
+#who { margin-top: -8px; font-size: 12px; color: var(--faint); letter-spacing: .36em; margin-right: -.36em; }
+
+#pw {
+  position: relative; height: 40px; border-radius: 999px; background: var(--tile); border: 1px solid var(--hairline);
+  display: flex; align-items: center; gap: 12px; padding: 4px; cursor: text; outline: none;
+  transition: width .5s var(--ease-spatial), border-color .2s;
+}
+#pw:focus-visible, #pw.has { border-color: rgba(255,255,255,.16); }
+#pw .iconWrap { width: 30px; height: 30px; display: grid; place-items: center; flex: none; position: relative; }
+#pw .iconWrap .ms { font-size: 18px; color: var(--muted); cursor: pointer; border-radius: 999px; padding: 6px; transition: background .2s, color .2s; }
+#pw .iconWrap .ms:hover { background: var(--alt); color: var(--text); }
+#pw .spinner { width: 20px; height: 20px; display: none; }
+#pw.busy .iconWrap .ms { display: none; }
+#pw.busy .spinner { display: block; animation: spin 1.1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#pw .field { flex: 1; height: 100%; position: relative; overflow: hidden; }
+#pw .placeholder {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); white-space: nowrap;
+  font-size: 14px; color: var(--faint); transition: opacity .2s var(--ease-effects), color .3s;
+}
+#pw.busy .placeholder { color: var(--steel); }
+#pw .chars { position: absolute; top: 50%; left: 50%; height: 12px; display: flex; gap: 5px; transform: translate(-50%, -50%); transition: transform .5s var(--ease-spatial); }
+.char { position: relative; height: 12px; width: 12px; flex: none; display: grid; place-items: center; }
+.char svg { position: absolute; width: 18px; height: 18px; left: 50%; top: 50%; transform: translate(-50%, -50%); overflow: visible; }
+.char svg path { fill: var(--white); }
+.char .txt { position: absolute; font-size: 16px; opacity: 0; transition: opacity .2s; }
+#pw.show .char svg { opacity: 0; transition: opacity .2s; }
+#pw.show .char .txt { opacity: 1; }
+#pw .enter { width: 30px; height: 30px; flex: none; position: relative; display: grid; place-items: center; }
+#pw .enter svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(90deg) scale(1); transition: transform .35s var(--ease-fast-spatial); overflow: visible; }
+#pw .enter svg path { fill: var(--alt); transition: fill .4s var(--ease-standard); }
+#pw .enter .ms { position: relative; font-size: 20px; color: var(--muted); transition: opacity .2s var(--ease-effects); }
+#pw.has .enter svg { transform: rotate(90deg) scale(.7); cursor: pointer; }
+#pw.has .enter:hover svg { transform: rotate(90deg) scale(.8); }
+#pw.has .enter:active svg { transform: rotate(90deg) scale(.6); }
+#pw.has .enter svg path { fill: var(--white); }
+#pw.has .enter .ms { opacity: 0; }
+
+#state { position: relative; width: 100%; min-height: 20px; text-align: center; font-size: 13px; line-height: 1.3; }
+#state div { position: absolute; left: 0; right: 0; top: 0; transform: scale(.7); opacity: 0; transition: transform .6s var(--ease-standard), opacity .6s var(--ease-standard); }
+#state .msg { color: var(--danger); }
+#state .smsg { color: var(--muted); }
+#state div.on { transform: scale(1); opacity: 1; transition: transform .2s var(--ease-effects), opacity .2s var(--ease-effects); }
+#state .msg.flash { animation: flash .8s linear 1; }
+@keyframes flash { 0%,50%,100% { opacity: 1 } 25%,75% { opacity: .3 } }
+
+/* ---------- resources ---------- */
+#res { padding: 16px; display: flex; gap: 16px; }
+.resItem { flex: 1; position: relative; aspect-ratio: 1; }
+.resItem > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.resItem .lab { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.resItem .lab .ms { color: var(--muted); }
+.resItem .lab .v { font-weight: 600; line-height: 1.1; color: var(--white); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.resItem .lab .k { font-family: var(--display); font-size: 9px; letter-spacing: .24em; color: var(--faint); margin-right: -.24em; }
+.tempBadge { position: absolute; display: grid; place-items: center; }
+.tempBadge svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.tempBadge span { position: relative; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* ---------- comms ---------- */
+#notifs { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+#notifs .head { display: flex; align-items: baseline; justify-content: space-between; padding: 2px 4px 0; }
+#notifs .head .n { font-size: 12px; color: var(--faint); }
+#notifs .area { flex: 1; position: relative; border-radius: 12px; overflow: hidden; min-height: 0; }
+#notifs .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; transition: opacity 1s var(--ease-standard); }
+.scene { position: relative; width: 320px; height: 200px; }
+.scene .floor { position: absolute; left: 0; right: 0; bottom: 0; width: 320px; opacity: .9; }
+.scene .ring { position: absolute; left: 50%; top: 168px; width: 248px; height: 124px; border: 1px solid rgba(242,240,237,.5); border-radius: 50%; transform: translate(-50%, -50%) scale(.18); opacity: 0; animation: ring 4.2s linear infinite; }
+.scene .ring:nth-child(3) { animation-delay: 1.4s; } .scene .ring:nth-child(4) { animation-delay: 2.8s; }
+@keyframes ring { 0% { transform: translate(-50%,-50%) scale(.18); opacity: .55; } 100% { transform: translate(-50%,-50%) scale(1); opacity: 0; } }
+.scene .tower { position: absolute; left: 50%; bottom: 30px; height: 150px; transform: translateX(-50%); }
+.scene .beacon { position: absolute; left: 50%; bottom: 177px; width: 5px; height: 5px; border-radius: 50%; background: var(--white); transform: translateX(-50%); box-shadow: 0 0 8px rgba(242,240,237,.8); animation: blink 2.4s steps(1) infinite; }
+@keyframes blink { 0%, 70% { opacity: 1 } 70.01%, 100% { opacity: .25 } }
+#notifs .empty .t1 { font-size: 15px; font-weight: 500; color: var(--text); }
+#notifs .empty .t2 { font-size: 13px; color: var(--faint); margin-top: -6px; }
+#notifs .list { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
+.ngroup { border-radius: 14px; padding: 12px; display: flex; gap: 12px; animation: pop .5s var(--ease-spatial); }
+.ngroup:hover { background: #0D0D10; }
+@keyframes pop { from { transform: scale(0); opacity: 0 } }
+.ngroup .img { width: 38px; height: 38px; border-radius: 11px; background: var(--alt); border: 1px solid var(--hairline); color: var(--steel); display: grid; place-items: center; flex: none; }
+.ngroup .img .ms { font-size: 22px; }
+.ngroup .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ngroup .top { display: flex; gap: 10px; font-size: 13px; color: var(--muted); }
+.ngroup .top .time { color: var(--faint); margin-left: auto; }
+.ngroup .line { font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ngroup .line em { font-style: normal; color: var(--faint); }
+
+/* ---------- prototype controls ---------- */
+#controls {
+  position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 10;
+  display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center;
+  background: #000; border: 1px solid var(--hairline); padding: 6px; border-radius: 999px;
+  font: 13px var(--ui); color: var(--muted); max-width: calc(100% - 32px); transition: opacity .2s;
+}
+#controls button, #controls select { font: inherit; color: var(--text); background: var(--tile); border: 1px solid var(--hairline); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+#controls button:hover { background: var(--alt); }
+#controls button.on { background: var(--white); color: #000; }
+#controls .sep { width: 1px; height: 20px; background: var(--hairline); }
+body.still *, body.still *::before, body.still *::after { transition: none !important; }
+body.hideui #controls { opacity: 0; pointer-events: none; transition: none; }
+</style>
+</head>
+<body>
+<div id="viewport">
+  <div id="stage">
+    <div id="desktop"></div>
+    <div id="bg"><div class="img"></div></div>
+
+    <div id="lockContent">
+      <div id="lockBg"></div>
+      <img id="lockIcon" src="../../assets/deathstar.svg" alt="">
+
+      <div id="content">
+        <!-- left -->
+        <div class="col" id="left">
+          <div class="card" id="cava">
+            <div class="head"><span class="cardLabel label">Cava</span><span class="state" id="cavaState">Silent</span></div>
+            <div class="cstage" id="cavaStage">
+              <div class="idle" id="cavaIdle">
+                <img class="floor" src="../../assets/iso/floor.svg" alt="">
+                <svg id="speakers" class="speakers"></svg>
+              </div>
+              <div class="bars" id="cavaBars"></div>
+            </div>
+            <div class="foot"><span>48 bands</span><span>PipeWire</span></div>
+          </div>
+
+          <div class="card" id="fetch">
+            <div class="row1">
+              <span class="prompt mono">&gt;</span>
+              <span class="mono" style="flex:1">tk421fetch</span>
+              <img class="logo small" id="logoSmall" src="../../assets/deathstar.svg" alt="">
+            </div>
+            <div class="body">
+              <img class="logo" id="logoBig" src="../../assets/deathstar.svg" alt="">
+              <div class="lines" id="fetchLines"></div>
+            </div>
+            <div class="boxes" id="boxes"></div>
+          </div>
+
+          <div class="card" id="media">
+            <div class="art"></div>
+            <div class="inner">
+              <div class="title" id="mTitle">Nothing playing</div>
+              <div class="artist" id="mArtist">The holonet is quiet</div>
+              <div class="btns">
+                <button class="ibtn" id="mPrev" disabled><span class="ms">skip_previous</span></button>
+                <button class="ibtn main" id="mPlay" disabled><span class="ms">play_arrow</span></button>
+                <button class="ibtn" id="mNext" disabled><span class="ms">skip_next</span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- center -->
+        <div id="center">
+          <div id="clock"><span class="h" id="hh">00</span><span class="m" id="mm">00</span></div>
+          <div id="date" class="label"></div>
+          <div id="pfp"><svg viewBox="0 0 1 1" preserveAspectRatio="none"><path id="pfpShape" fill="#0C0B0D" stroke="rgba(255,255,255,.09)" stroke-width="1" vector-effect="non-scaling-stroke"/></svg><img src="../../assets/helmet.svg" alt=""></div>
+          <div id="who" class="label">TK-421</div>
+          <div id="pw" tabindex="0">
+            <div class="iconWrap">
+              <span class="ms" id="pwIcon">lock</span>
+              <svg class="spinner" viewBox="0 0 1 1"><path id="spinShape" fill="#B9B6B2"/></svg>
+            </div>
+            <div class="field">
+              <span class="placeholder" id="placeholder">Enter your password</span>
+              <div class="chars" id="chars"></div>
+            </div>
+            <div class="enter" id="enter">
+              <svg viewBox="0 0 1 1"><path id="enterShape"/></svg>
+              <span class="ms">arrow_forward</span>
+            </div>
+          </div>
+          <div id="state"><div class="smsg" id="smsg"></div><div class="msg" id="msg"></div></div>
+        </div>
+
+        <!-- right -->
+        <div class="col" id="right">
+          <div class="card" id="res"></div>
+          <div class="card" id="notifs">
+            <div class="head"><span class="cardLabel label">Comms log</span><span class="n" id="nCount"></span></div>
+            <div class="area">
+              <div class="empty" id="nEmpty">
+                <div class="scene">
+                  <img class="floor" src="../../assets/iso/floor.svg" alt="">
+                  <span class="ring"></span><span class="ring"></span><span class="ring"></span>
+                  <img class="tower" src="../../assets/iso/tower.svg" alt="">
+                  <span class="beacon"></span>
+                </div>
+                <div class="t1">No transmissions</div>
+                <div class="t2">Unlock to read the full log</div>
+              </div>
+              <div class="list" id="nList"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="controls">
+  <select id="res-sel" title="Monitor">
+    <option value="2560x1080" selected>2560×1080 (DP-2)</option>
+    <option value="1920x1080">1920×1080</option>
+    <option value="2560x1440">2560×1440</option>
+  </select>
+  <button id="b-blur" title="Our lock uses a still, dimmed screenshot; Caelestia blurs it">Blur</button>
+  <span class="sep"></span>
+  <button id="b-replay">Lock again</button>
+  <button id="b-music">Music</button>
+  <button id="b-notifs">Notifications</button>
+  <button id="b-caps">Caps lock</button>
+  <button id="b-hide" title="F2">Hide controls</button>
+  <span style="padding:0 8px">password: <b style="color:var(--text)">preview</b></span>
+</div>
+
+<script>
+/* ================= shapes ================= */
+function roundedPoly(pts, r) {
+  const n = pts.length; let d = "";
+  for (let i = 0; i < n; i++) {
+    const V = pts[i], P = pts[(i - 1 + n) % n], N = pts[(i + 1) % n];
+    const rr = Array.isArray(r) ? r[i] : r;
+    const dp = Math.hypot(P[0] - V[0], P[1] - V[1]), dn = Math.hypot(N[0] - V[0], N[1] - V[1]);
+    const tp = Math.min(rr, dp / 2) / dp, tn = Math.min(rr, dn / 2) / dn;
+    const A = [V[0] + (P[0] - V[0]) * tp, V[1] + (P[1] - V[1]) * tp];
+    const B = [V[0] + (N[0] - V[0]) * tn, V[1] + (N[1] - V[1]) * tn];
+    d += (i ? "L" : "M") + A[0].toFixed(4) + "," + A[1].toFixed(4) + "Q" + V[0].toFixed(4) + "," + V[1].toFixed(4) + " " + B[0].toFixed(4) + "," + B[1].toFixed(4);
+  }
+  return d + "Z";
+}
+function regular(n, rot = -90, rad = 0.5) {
+  const out = [];
+  for (let i = 0; i < n; i++) { const a = (rot + i * 360 / n) * Math.PI / 180; out.push([0.5 + rad * Math.cos(a), 0.5 + rad * Math.sin(a)]); }
+  return out;
+}
+const CIRCLE = "M0.5,0A0.5,0.5 0 1 1 0.4999,0Z";
+// Imperial set: precise polygons with a small corner radius (no blobs)
+const SHAPES = {
+  Circle: CIRCLE,
+  Square: roundedPoly([[0.08, 0.08], [0.92, 0.08], [0.92, 0.92], [0.08, 0.92]], 0.1),
+  Diamond: roundedPoly([[0.5, 0], [0.96, 0.5], [0.5, 1], [0.04, 0.5]], 0.06),
+  Triangle: roundedPoly([[0.5, 0.06], [0.98, 0.9], [0.02, 0.9]], 0.06),
+  Hexagon: roundedPoly(regular(6, -90), 0.06),
+  HexFlat: roundedPoly(regular(6, 0), 0.06),
+  Octagon: roundedPoly(regular(8, -67.5), 0.05),
+  Pentagon: roundedPoly(regular(5).map(([x, y]) => [x, y + 0.05]), 0.06),
+  Chevron: roundedPoly([[0.5, 0.04], [0.96, 0.92], [0.5, 0.7], [0.04, 0.92]], 0.06),
+  Arrow: roundedPoly([[0.5, 0.04], [0.96, 0.92], [0.5, 0.74], [0.04, 0.92]], 0.1),
+  Bar: roundedPoly([[0.3, 0.02], [0.7, 0.02], [0.7, 0.98], [0.3, 0.98]], 0.06),
+  Plate: roundedPoly([[0.06, 0.18], [0.94, 0.18], [0.94, 0.82], [0.06, 0.82]], 0.08),
+  RoundSquare: roundedPoly([[0, 0], [1, 0], [1, 1], [0, 1]], 0.22),
+  // the avatar plate: the Caelestia clamshell outline, sharpened into an Imperial hex
+  Plaque: roundedPoly([[0.171, 0.841], [-0.02, 0.5], [0.171, 0.159], [0.828, 0.159], [1.02, 0.5], [0.828, 0.841]], 0.05),
+};
+function outlinePoint(pathD, deg, size) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  p.setAttribute("d", pathD); svg.appendChild(p); svg.style.position = "absolute"; svg.style.visibility = "hidden";
+  document.body.appendChild(svg);
+  const L = p.getTotalLength(); let best = null, bestErr = 1e9; const target = deg * Math.PI / 180;
+  for (let i = 0; i < 400; i++) {
+    const q = p.getPointAtLength(L * i / 400), a = Math.atan2(q.y - 0.5, q.x - 0.5);
+    const e = Math.abs(Math.atan2(Math.sin(a - target), Math.cos(a - target)));
+    if (e < bestErr) { bestErr = e; best = q; }
+  }
+  svg.remove();
+  return { x: best.x * size, y: best.y * size };
+}
+
+/* ================= state ================= */
+const $ = s => document.querySelector(s);
+const stage = $("#stage"), lockContent = $("#lockContent"), lockBg = $("#lockBg"), lockIcon = $("#lockIcon"), content = $("#content"), bg = $("#bg");
+let SW = 2560, SH = 1080, locked = false, unlocking = false;
+let buffer = "", showPassword = false, busy = false, caps = false, music = false, notifsOn = false;
+let shapeQueue = [];
+const CARD_R = 28;   // final card radius (Caelestia: 42); tiles are 18
+
+function shuffleShapes() {
+  const s = ["Square", "Diamond", "Triangle", "Hexagon", "HexFlat", "Octagon", "Pentagon", "Chevron", "Bar", "Plate"];
+  for (let i = s.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [s[i], s[j]] = [s[j], s[i]]; }
+  shapeQueue = s;
+}
+function measure(text, font) { const c = measure.c || (measure.c = document.createElement("canvas").getContext("2d")); c.font = font; return c.measureText(text).width; }
+
+/* ================= layout (Caelestia LockTokens) ================= */
+function layout() {
+  stage.style.width = SW + "px"; stage.style.height = SH + "px";
+  stage.style.transform = `scale(${Math.min(innerWidth / SW, innerHeight / SH)})`;
+
+  const cardH = SH * 0.7, cardW = cardH * 16 / 9;
+  const rootH = cardH - 32, rootW = cardW - 32;
+  stage.dataset.cardW = cardW; stage.dataset.cardH = cardH;
+  content.style.width = rootW + "px"; content.style.height = rootH + "px";
+
+  const cs = Math.min(1, SH / 1440), cw = 600 * cs;
+  $("#center").style.width = cw + "px";
+
+  // Orbitron is much wider than Google Sans Flex at width 30: fit "HHMM" into the centre column
+  const gap = 18 * cs;
+  const w100 = measure("0000", "600 100px Orbitron");
+  const clockPx = Math.min(150 * cs / 0.75, (cw * 0.94 - gap) / (w100 / 100));
+  const clock = $("#clock");
+  clock.style.fontSize = clockPx + "px"; clock.style.gap = gap + "px";
+  clock.style.height = (clockPx * 0.74) + "px";
+  document.querySelectorAll("#clock span").forEach(s => s.style.marginTop = (-clockPx * 0.13) + "px");
+
+  // avatar plaque
+  const pw = Math.round(cw * 0.62), ph = pw * 0.682;
+  const pfp = $("#pfp"); pfp.style.width = pw + "px"; pfp.style.height = ph + "px";
+  pfp.style.marginTop = (48 * cs - 20) + "px";
+  $("#pfp svg").setAttribute("viewBox", "0 0.159 1 0.682");
+  $("#pfpShape").setAttribute("d", SHAPES.Plaque);
+  const hel = $("#pfp img"); hel.style.width = hel.style.height = Math.round(ph * 0.62) + "px";
+  $("#who").style.marginBottom = (28 * cs - 20) + "px";
+
+  $("#pw").dataset.maxW = cw * 0.8;
+  sizePw();
+
+  const sideW = (rootW - cw - 80) / 2;
+  const largeLogo = sideW > 320;
+  $("#logoBig").style.display = largeLogo ? "" : "none";
+  $("#logoSmall").style.display = largeLogo ? "none" : "";
+  const monoPx = sideW > 400 ? 15 : 14;
+  document.querySelectorAll("#fetch .mono").forEach(e => e.style.fontSize = monoPx + "px");
+  const lines = [];
+  if (rootH > 600) lines.push(["OS  ", "Arch Linux"]);
+  if (rootH > 500) lines.push(["WM  ", "Hyprland"]);
+  lines.push(["USER", "tk421"]);
+  lines.push(["UP  ", "3h 12m"]);
+  $("#fetchLines").innerHTML = lines.map(([k, v]) => `<div class="mono" style="font-size:${monoPx}px"><b>${k.replace(/ /g, "&nbsp;")}</b> ${v}</div>`).join("");
+  // TK421-Imperial-Mono palette 0..7 (terminal/TK421-Imperial-Mono)
+  const term = ["#1A1A21", "#7F7D84", "#918F95", "#A2A0A3", "#8A8E99", "#B0AEB2", "#C0BEBF", "#CFCDCA"];
+  const boxN = Math.max(0, Math.min(8, Math.floor((sideW - 52 + 20) / (26 + 20))));
+  $("#boxes").style.display = rootH > 570 ? "" : "none";
+  $("#boxes").innerHTML = term.slice(0, boxN).map(c => `<i style="background:${c}"></i>`).join("");
+
+  $("#cava .bars").style.height = (rootH >= 975 ? 220 : 112) + "px";
+  $("#cavaStage").style.height = (rootH >= 975 ? 260 : 150) + "px";
+  drawSpeakers();
+  buildResources(sideW);
+  if (locked && !unlocking) { lockContent.style.width = cardW + "px"; lockContent.style.height = cardH + "px"; }
+}
+
+/* ================= cava ================= */
+// 48 bands like island/cava.conf. The prototype fakes the levels (bass-heavy noise with a beat);
+// the real card reads `cava -p island/cava.conf` frames (0-1000 per band) only while music plays.
+const BANDS = 48, cavaBars = [], levels = new Float32Array(BANDS);
+for (let i = 0; i < BANDS; i++) { const b = document.createElement("i"); $("#cavaBars").appendChild(b); cavaBars.push(b); }
+function cavaLoop(t) {
+  const playing = music && $("#mPlay").classList.contains("checked");
+  const beat = Math.pow(Math.max(0, Math.sin(t / 1000 * Math.PI * 2 * 1.75)), 6);
+  const h = $("#cavaBars").clientHeight;
+  for (let i = 0; i < BANDS; i++) {
+    const f = i / (BANDS - 1);
+    let target = 0;
+    if (playing) {
+      const env = 0.82 * Math.exp(-f * 2.4) + 0.18;                                  // bass louder than treble
+      const n = 0.5 + 0.5 * Math.sin(t / 170 * (1 + f * 2.3) + i * 1.7) * Math.sin(t / 410 + i * 0.6);
+      target = Math.min(1, env * (0.35 + 0.65 * n) + beat * Math.max(0, 0.55 - f) * 0.9);
+    }
+    levels[i] += (target - levels[i]) * (target > levels[i] ? 0.45 : 0.12);         // fast attack, slow fall
+    cavaBars[i].style.height = Math.max(2, Math.round(levels[i] * h)) + "px";
+  }
+  $("#cava").classList.toggle("live", playing);
+  $("#cava").classList.toggle("silent", !music);
+  $("#cavaState").textContent = playing ? "Listening" : music ? "Paused" : "Silent";
+  requestAnimationFrame(cavaLoop);
+}
+requestAnimationFrame(cavaLoop);
+
+/* Silent: a stereo pair of isometric speakers in the Isoflow style (assets/iso: light top #cccccf, left face
+   #a1a1a4, right face #727275, black outline, soft shadow), standing on the launcher's floor grid. */
+function drawSpeakers() {
+  const svg = $("#speakers"), box = $("#cavaStage");
+  const Wd = box.clientWidth || 347, Ht = box.clientHeight || 150;
+  const C = Math.cos(Math.PI / 6), S = Math.sin(Math.PI / 6);
+  const k = Ht / 150;                                    // scale with the stage (2560x1440 is taller)
+  const W = 34 * k, D = 30 * k, H = 78 * k;              // cabinet: x width, y depth, z height
+  const P = (ox, oy, x, y, z) => [ox + (x - y) * C, oy + (x + y) * S - z];
+  const poly = pts => pts.map(p => p[0].toFixed(2) + "," + p[1].toFixed(2)).join(" ");
+  const circle = (ox, oy, cx, cz, r, n = 40) => {        // a circle lying on the y = D (left, front) face
+    const pts = [];
+    for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; pts.push(P(ox, oy, cx + r * Math.cos(t), D, cz + r * Math.sin(t))); }
+    return poly(pts);
+  };
+  let out = "";
+  const foot = Ht - 34 * k;                              // screen y of the floor point under the cabinet centre
+  [Wd / 2 - 78 * k, Wd / 2 + 78 * k].forEach((cx, idx) => {
+    const ox = cx - (W - D) / 2 * C, oy = foot - (W + D) / 2 * S;
+    const g = [P(ox, oy, 0, 0, 0), P(ox, oy, W, 0, 0), P(ox, oy, W, D, 0), P(ox, oy, 0, D, 0)];
+    const ground = P(ox, oy, W / 2, D / 2, 0);
+    out += `<ellipse class="hush" cx="${ground[0]}" cy="${ground[1]}" rx="${46 * k}" ry="${23 * k}"/>`;
+    out += `<polygon points="${poly([g[1], g[2], P(ox, oy, W + 30 * k, D + 4 * k, 0), P(ox, oy, W + 30 * k, -4 * k, 0)])}" fill="#000" opacity=".35"/>`;
+    const top = [P(ox, oy, 0, 0, H), P(ox, oy, W, 0, H), P(ox, oy, W, D, H), P(ox, oy, 0, D, H)];
+    const left = [P(ox, oy, 0, D, H), P(ox, oy, W, D, H), P(ox, oy, W, D, 0), P(ox, oy, 0, D, 0)];
+    const right = [P(ox, oy, W, 0, H), P(ox, oy, W, D, H), P(ox, oy, W, D, 0), P(ox, oy, W, 0, 0)];
+    const ol = `stroke="#000" stroke-width="${2.2 * k}" stroke-linejoin="round"`;
+    out += `<polygon points="${poly(top)}" fill="#cccccf" ${ol}/>`;
+    out += `<polygon points="${poly(left)}" fill="#a1a1a4" ${ol}/>`;
+    out += `<polygon points="${poly(right)}" fill="#727275" ${ol}/>`;
+    const wz = H * 0.33, wr = W * 0.36;
+    out += `<polygon points="${circle(ox, oy, W / 2, wz, wr)}" fill="#161618" stroke="#000" stroke-width="${1.2 * k}"/>`;
+    out += `<polygon points="${circle(ox, oy, W / 2, wz, wr * 0.78)}" fill="#3d3d40"/>`;
+    out += `<polygon points="${circle(ox, oy, W / 2, wz, wr * 0.32)}" fill="#8a8a8d"/>`;
+    const tz = H * 0.74, tr = W * 0.17;
+    out += `<polygon points="${circle(ox, oy, W / 2, tz, tr)}" fill="#161618" stroke="#000" stroke-width="${1 * k}"/>`;
+    out += `<polygon points="${circle(ox, oy, W / 2, tz, tr * 0.58)}" fill="#9d9da0"/>`;
+    const led = P(ox, oy, W * 0.82, D, H * 0.08);
+    out += `<ellipse class="led" cx="${led[0]}" cy="${led[1]}" rx="${1.8 * k}" ry="${1.5 * k}" style="animation-delay:${idx * -0.25}s"/>`;
+  });
+  svg.innerHTML = out;
+}
+
+/* ================= resources ================= */
+let resItems = [];
+function buildResources(sideW) {
+  const res = $("#res");
+  const size = (sideW - 32 - 32) / 3;
+  const fs = (() => { const diff = sideW / 391 - 1; return 1 + Math.pow(Math.abs(diff), 0.8) * Math.sign(diff); })();
+  const defs = [
+    { id: "cpu", key: "CPU", icon: "memory", value: 0.123, shape: "Hexagon" },
+    { id: "mem", key: "RAM", icon: "memory_alt", value: 0.412, shape: "RoundSquare" },
+    { id: "disk", key: "DISK", icon: "hard_disk", value: 0.587, shape: "Circle" },
+  ];
+  res.innerHTML = "";
+  resItems = defs.map(d => {
+    const el = document.createElement("div"); el.className = "resItem";
+    el.innerHTML = `
+      <svg viewBox="0 0 1 1">
+        <defs><clipPath id="clip-${d.id}" clipPathUnits="objectBoundingBox"><path d="${SHAPES[d.shape]}"/></clipPath></defs>
+        <path d="${SHAPES[d.shape]}" fill="#121216" stroke="rgba(255,255,255,.09)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+        <g clip-path="url(#clip-${d.id})"><path class="wave" fill="rgba(242,240,237,.10)"/><path class="crest" fill="none" stroke="rgba(242,240,237,.35)" stroke-width="1" vector-effect="non-scaling-stroke"/></g>
+      </svg>
+      <div class="lab"><span class="ms" style="font-size:${Math.round(20 * fs)}px">${d.icon}</span><span class="v" style="font-size:${Math.round(30 * fs)}px">${(d.value * 100).toFixed(1)}%</span><span class="k">${d.key}</span></div>`;
+    res.appendChild(el);
+    if (d.id === "cpu") {
+      const p = outlinePoint(SHAPES.Hexagon, -45, size);
+      const label = Math.round(14 * size / 112);
+      let bs = Math.round(label * 2.9); bs += bs % 2;
+      const b = document.createElement("div"); b.className = "tempBadge";
+      b.style.width = b.style.height = bs + "px";
+      b.style.left = (p.x - bs / 2 + 12) + "px";
+      b.style.top = Math.max(p.y - bs / 2, 1 - 16) + "px";
+      b.innerHTML = `<svg viewBox="0 0 1 1"><path d="${CIRCLE}" fill="#1A1A21" stroke="rgba(255,255,255,.12)" stroke-width="1" vector-effect="non-scaling-stroke"/></svg><span style="font-size:${label}px">47°</span>`;
+      el.appendChild(b);
+    }
+    return { el, wave: el.querySelector(".wave"), crest: el.querySelector(".crest"), value: d.value, target: d.value, phase: Math.random() * 6 };
+  });
+}
+function waveLoop(t) {
+  for (const r of resItems) {
+    r.value += (r.target - r.value) * 0.05;
+    const top = 1 - r.value, amp = 0.018, k = 2 * Math.PI * 2, ph = t / 700 + r.phase;
+    let crest = "";
+    for (let x = 0; x <= 1.0001; x += 0.05) crest += (x ? " L" : "M") + `${x.toFixed(2)},${(top + amp * Math.sin(k * x + ph)).toFixed(4)}`;
+    r.crest.setAttribute("d", crest);
+    r.wave.setAttribute("d", crest + " L1,1 L0,1Z");
+  }
+  requestAnimationFrame(waveLoop);
+}
+setInterval(() => {
+  resItems.forEach((r, i) => {
+    r.target = Math.max(0.03, Math.min(0.97, r.target + (Math.random() - 0.5) * (i === 2 ? 0 : 0.12)));
+    r.el.querySelector(".v").textContent = (r.target * 100).toFixed(1) + "%";
+  });
+}, 2000);
+
+/* ================= clock ================= */
+function tick() {
+  const d = new Date();
+  $("#hh").textContent = String(d.getHours()).padStart(2, "0");
+  $("#mm").textContent = String(d.getMinutes()).padStart(2, "0");
+  const wd = d.toLocaleDateString("en-GB", { weekday: "long" }), mo = d.toLocaleDateString("en-GB", { month: "short" });
+  $("#date").textContent = `${wd} · ${d.getDate()} ${mo}`;
+}
+setInterval(tick, 1000); tick();
+
+/* ================= password ================= */
+const pwEl = $("#pw"), charsEl = $("#chars"), ph = $("#placeholder");
+$("#enterShape").setAttribute("d", CIRCLE);
+$("#spinShape").setAttribute("d", SHAPES.Octagon);
+
+function sizePw() {
+  const max = +pwEl.dataset.maxW || 360;
+  const phW = measure(ph.textContent, "14px Geist") * 1.05;
+  pwEl.style.width = (buffer ? max : Math.min(max, phW + 30 + 30 + 12 * 2 + 12 * 2)) + "px";
+}
+function setPlaceholder() { ph.textContent = busy ? "Checking..." : "Enter your password"; ph.style.opacity = buffer ? 0 : 1; sizePw(); }
+function addChar(ch) {
+  const i = buffer.length; buffer += ch;
+  const el = document.createElement("div"); el.className = "char";
+  el.innerHTML = `<svg viewBox="0 0 1 1"><path d="${SHAPES[shapeQueue[i % shapeQueue.length]]}"/></svg><span class="txt"></span>`;
+  el.querySelector(".txt").textContent = ch;
+  charsEl.appendChild(el);
+  const svg = el.querySelector("svg"), path = el.querySelector("path");
+  el.animate([{ opacity: 0, width: "12px" }, { opacity: 1, width: "16px" }], { duration: 200, easing: "cubic-bezier(0.34,0.8,0.34,1)", fill: "forwards" });
+  svg.animate([{ transform: "translate(-50%,-50%) scale(0) rotate(-90deg)" }, { transform: "translate(-50%,-50%) scale(1) rotate(0)" }], { duration: 350, easing: "cubic-bezier(0.42,1.67,0.21,0.9)", fill: "forwards" });
+  setTimeout(() => {
+    if (!el.isConnected) return;
+    path.setAttribute("d", CIRCLE);
+    svg.animate([{ transform: "translate(-50%,-50%) scale(1)" }, { transform: "translate(-50%,-50%) scale(0.6667)" }], { duration: 350, easing: "cubic-bezier(0.42,1.67,0.21,0.9)", fill: "forwards" });
+    el.animate([{ width: "16px" }, { width: "12px" }], { duration: 200, easing: "cubic-bezier(0.34,0.8,0.34,1)", fill: "forwards" });
+  }, 380);
+  update();
+}
+function dropEl(el) { el.animate([{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(0.5)" }], { duration: 300, easing: "cubic-bezier(0.2,0,0,1)" }).onfinish = () => el.remove(); }
+function removeChar() { if (!buffer) return; buffer = buffer.slice(0, -1); const el = [...charsEl.children].filter(c => !c.dataset.dying).pop(); if (el) { el.dataset.dying = 1; dropEl(el); } update(); }
+function clearBuffer() { buffer = ""; showPassword = false; [...charsEl.children].forEach(el => { el.dataset.dying = 1; dropEl(el); }); update(); }
+function update() {
+  pwEl.classList.toggle("has", !!buffer);
+  pwEl.classList.toggle("show", showPassword);
+  pwEl.classList.toggle("busy", busy);
+  $("#pwIcon").textContent = showPassword ? "visibility" : "lock";
+  $("#enterShape").setAttribute("d", buffer ? SHAPES.Arrow : CIRCLE);
+  setPlaceholder();
+  requestAnimationFrame(() => {
+    const field = pwEl.querySelector(".field").clientWidth, w = charsEl.scrollWidth;
+    charsEl.style.transform = `translate(calc(-50% - ${w > field ? (w - field) / 2 : 0}px), -50%)`;
+  });
+}
+
+function showMsg(text) {
+  const m = $("#msg"); m.textContent = text;
+  m.classList.add("on"); m.classList.remove("flash"); void m.offsetWidth; setTimeout(() => m.classList.add("flash"), 200);
+  updateStateMsg();
+}
+function hideMsg() { $("#msg").classList.remove("on", "flash"); updateStateMsg(); }
+function updateStateMsg() {
+  const s = $("#smsg"); if (caps) s.textContent = "Caps lock is on";
+  s.classList.toggle("on", caps && !$("#msg").classList.contains("on"));
+}
+function submit() {
+  if (!buffer || busy || unlocking) return;
+  busy = true; update();
+  const ok = buffer === "preview";
+  setTimeout(() => {
+    busy = false; clearBuffer();
+    if (ok) { unlock(); return; }
+    showMsg("Access denied. Try again."); update();
+  }, 900);
+}
+document.addEventListener("keydown", e => {
+  if (e.key === "F2") { document.body.classList.toggle("hideui"); return; }
+  if (!locked || unlocking) return;
+  if (e.getModifierState && e.getModifierState("CapsLock") !== caps) { caps = e.getModifierState("CapsLock"); $("#b-caps").classList.toggle("on", caps); updateStateMsg(); }
+  if (busy) return;
+  if (e.key === "Enter") { e.preventDefault(); submit(); return; }
+  if (e.key === "Escape") { e.preventDefault(); clearBuffer(); return; }
+  if (e.key === "Backspace") { e.preventDefault(); e.ctrlKey ? clearBuffer() : removeChar(); return; }
+  if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    if ($("#msg").classList.contains("on")) hideMsg();
+    addChar(e.key);
+  }
+});
+$("#pwIcon").addEventListener("click", e => { e.stopPropagation(); showPassword = !showPassword; update(); });
+$("#enter").addEventListener("click", submit);
+
+/* ================= lock / unlock (LockSurface.qml timings) ================= */
+const D = { small: 200, normal: 400, large: 600, fastSpatial: 350, defSpatial: 500, defEffects: 200 };
+const E = {
+  standard: "cubic-bezier(0.2,0,0,1)", accel: "cubic-bezier(0.3,0,1,1)", decel: "cubic-bezier(0,0,0,1)",
+  fastSpatial: "cubic-bezier(0.42,1.67,0.21,0.9)", defSpatial: "cubic-bezier(0.38,1.21,0.22,1)", defEffects: "cubic-bezier(0.34,0.8,0.34,1)",
+};
+const ff = { fill: "forwards" };
+function cancelAll() { [lockContent, lockBg, lockIcon, content, bg].forEach(el => el.getAnimations().forEach(a => a.cancel())); }
+
+async function lock() {
+  cancelAll();
+  locked = true; unlocking = false; busy = false; buffer = ""; charsEl.innerHTML = ""; showPassword = false; hideMsg();
+  shuffleShapes(); update();
+  const cardW = +stage.dataset.cardW, cardH = +stage.dataset.cardH;
+  lockContent.style.width = "256px"; lockContent.style.height = "256px"; lockContent.style.opacity = 1;
+  lockBg.style.borderRadius = "64px"; lockIcon.style.opacity = 1;
+  content.style.opacity = 0; content.style.transform = "translate(-50%,-50%) scale(0)";
+
+  bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D.large, easing: E.standard, ...ff });
+  await lockContent.animate([{ transform: "translate(-50%,-50%) rotate(180deg) scale(0)" }, { transform: "translate(-50%,-50%) rotate(360deg) scale(1)" }],
+    { duration: D.fastSpatial, easing: E.accel, ...ff }).finished;
+  lockIcon.animate([{ transform: "translate(-50%,-50%) rotate(180deg)" }, { transform: "translate(-50%,-50%) rotate(360deg)" }], { duration: D.defSpatial, easing: E.decel, ...ff });
+  lockIcon.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D.defEffects, easing: E.defEffects, ...ff });
+  content.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D.defEffects, easing: E.defEffects, ...ff });
+  content.animate([{ transform: "translate(-50%,-50%) scale(0)" }, { transform: "translate(-50%,-50%) scale(1)" }], { duration: D.defSpatial, easing: E.defSpatial, ...ff });
+  lockBg.animate([{ borderRadius: "64px" }, { borderRadius: CARD_R + "px" }], { duration: D.defSpatial, easing: E.defSpatial, ...ff });
+  lockContent.animate([{ width: "256px", height: "256px" }, { width: cardW + "px", height: cardH + "px" }], { duration: D.defSpatial, easing: E.defSpatial, ...ff });
+  pwEl.focus();
+}
+async function unlock() {
+  unlocking = true;
+  const cardW = +stage.dataset.cardW, cardH = +stage.dataset.cardH;
+  const anims = [
+    lockContent.animate([{ width: cardW + "px", height: cardH + "px" }, { width: "256px", height: "256px" }], { duration: D.defSpatial, easing: E.defSpatial, ...ff }),
+    lockBg.animate([{ borderRadius: CARD_R + "px" }, { borderRadius: "64px" }], { duration: D.defSpatial, easing: E.defSpatial, ...ff }),
+    content.animate([{ transform: "translate(-50%,-50%) scale(1)" }, { transform: "translate(-50%,-50%) scale(0)" }], { duration: D.defSpatial, easing: E.defSpatial, ...ff }),
+    content.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D.small, easing: E.standard, ...ff }),
+    lockIcon.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D.large, easing: E.standard, ...ff }),
+    bg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D.large, easing: E.standard, ...ff }),
+    lockContent.animate([{ opacity: 1 }, { opacity: 0 }], { delay: D.small, duration: D.normal, easing: E.standard, ...ff }),
+  ];
+  await Promise.all(anims.map(a => a.finished));
+  locked = false; unlocking = false; showDesktopHint(true);
+}
+function showDesktopHint(on) {
+  let h = $("#desktop .hint");
+  if (!h) { h = document.createElement("div"); h.className = "hint"; h.textContent = "Unlocked. Press “Lock again” (SUPER+L)."; $("#desktop").appendChild(h); }
+  h.style.display = on ? "" : "none";
+}
+
+/* ================= mocks ================= */
+function setMusic(on) {
+  music = on; $("#b-music").classList.toggle("on", on);
+  $("#media").classList.toggle("playing", on);
+  $("#media .art").style.backgroundImage = on ? "radial-gradient(circle at 30% 30%, #d8d6d3, #4a4950 42%, #0c0b0d 80%)" : "";
+  $("#mTitle").textContent = on ? "The Imperial March" : "Nothing playing";
+  $("#mArtist").textContent = on ? "John Williams" : "The holonet is quiet";
+  ["#mPrev", "#mPlay", "#mNext"].forEach(s => $(s).disabled = !on);
+  $("#mPlay").classList.toggle("checked", on);
+  $("#mPlay .ms").textContent = on ? "pause" : "play_arrow";
+}
+$("#mPlay").addEventListener("click", () => {
+  const p = !$("#mPlay").classList.contains("checked");
+  $("#mPlay").classList.toggle("checked", p); $("#mPlay .ms").textContent = p ? "pause" : "play_arrow";
+});
+function setNotifs(on) {
+  notifsOn = on; $("#b-notifs").classList.toggle("on", on);
+  const list = $("#nList");
+  $("#nEmpty").style.opacity = on ? 0 : 1;
+  $("#nCount").textContent = on ? "3 new" : "";
+  list.innerHTML = "";
+  if (!on) return;
+  const groups = [
+    { app: "Discord", icon: "forum", time: "now", s: "Rafa", b: "are you coming tonight?" },
+    { app: "Spotify", icon: "music_note", time: "4m", s: "The Imperial March", b: "John Williams" },
+    { app: "Thunderbird", icon: "mail", time: "12m", s: "Invoice #2201", b: "Your receipt is ready" },
+  ];
+  groups.forEach((g, i) => setTimeout(() => {
+    const el = document.createElement("div"); el.className = "ngroup";
+    el.innerHTML = `<div class="img"><span class="ms">${g.icon}</span></div>
+      <div class="txt"><div class="top"><span class="app"></span><span class="time"></span></div>
+      <div class="line"><span class="s"></span> <em class="b"></em></div></div>`;
+    el.querySelector(".app").textContent = g.app; el.querySelector(".time").textContent = g.time;
+    el.querySelector(".s").textContent = g.s; el.querySelector(".b").textContent = g.b;
+    list.appendChild(el);
+  }, i * 90));
+}
+
+/* ================= controls ================= */
+const WALL = "file:///home/tk421/Pictures/Wallpapers/stormtrooper-oled-4k-jf-2132x900.jpg";
+$("#bg .img").style.backgroundImage = `url("${WALL}")`;
+$("#desktop").style.backgroundImage = `url("${WALL}")`;
+$("#res-sel").addEventListener("change", e => { [SW, SH] = e.target.value.split("x").map(Number); layout(); });
+$("#b-blur").addEventListener("click", e => { e.target.blur(); e.target.classList.toggle("on", stage.classList.toggle("blur")); });
+$("#b-replay").addEventListener("click", e => { e.target.blur(); showDesktopHint(false); lock(); });
+$("#b-music").addEventListener("click", e => { e.target.blur(); setMusic(!music); });
+$("#b-notifs").addEventListener("click", e => { e.target.blur(); setNotifs(!notifsOn); });
+$("#b-caps").addEventListener("click", e => { e.target.blur(); caps = !caps; e.target.classList.toggle("on", caps); updateStateMsg(); });
+$("#b-hide").addEventListener("click", e => { e.target.blur(); document.body.classList.toggle("hideui"); });
+addEventListener("resize", layout);
+
+function still() {
+  locked = true; update();
+  bg.style.opacity = 1; lockIcon.style.opacity = 0; lockBg.style.borderRadius = CARD_R + "px";
+  lockContent.style.transform = "translate(-50%,-50%) rotate(360deg) scale(1)";
+  content.style.opacity = 1; content.style.transform = "translate(-50%,-50%) scale(1)";
+  if (location.hash.includes("1440")) { SW = 2560; SH = 1440; layout(); }
+  lockContent.style.width = stage.dataset.cardW + "px"; lockContent.style.height = stage.dataset.cardH + "px";
+  if (location.hash.includes("music")) setMusic(true);
+  if (location.hash.includes("notifs")) setNotifs(true);
+  if (location.hash.includes("typed")) "previe".split("").forEach(addChar);
+  if (location.hash.includes("blur")) stage.classList.add("blur");
+}
+shuffleShapes();
+layout();
+if (location.hash.startsWith("#still")) { document.body.classList.add("hideui", "still"); $("#cava").classList.toggle("silent", !location.hash.includes("music")); still(); requestAnimationFrame(waveLoop); }
+else document.fonts.ready.then(() => { layout(); lock(); requestAnimationFrame(waveLoop); });
+</script>
+</body>
+</html>

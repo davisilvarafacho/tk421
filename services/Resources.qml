@@ -21,6 +21,7 @@ Singleton {
     property bool panelHovered: false
     property bool open: false
     property bool watched: false        // the desktop widgets are showing: keep the detail sample running too
+    property bool lockWatched: false    // the lock screen shows (its CPU temperature badge needs the detail sample)
 
     property real cpu: 0
     property var cores: []
@@ -167,7 +168,7 @@ Singleton {
     Timer {
         interval: 2000
         repeat: true
-        running: root.open || root.watched
+        running: root.open || root.watched || root.lockWatched
         triggeredOnStart: true
         onTriggered: if (!sampler.running) sampler.running = true
     }
