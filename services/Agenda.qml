@@ -20,6 +20,7 @@ Singleton {
     // | "unconfigured" (no/invalid config) | "error"
     property string status: "unknown"
     property double lastSyncStart: 0
+    readonly property bool syncing: syncProcess.running
 
     // Failure bookkeeping: one quick retry (Wi-Fi often is not up yet at login), cleared by any success.
     property bool retried: false
