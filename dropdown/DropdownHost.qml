@@ -3,6 +3,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import QtQuick
 
+import "../components"
 import "../services"
 import "../theme"
 
@@ -21,8 +22,7 @@ PanelWindow {
     property bool opened: false
     property string shown: ""
 
-    // The toolbar panels dock: they hang from the toolbar pill like the comms log (pill width, ink, no top edge) and the
-    // pill squares its bottom corners (Dropdown.docked). The tray panels float 7 px below the tray pill.
+    // Tray panels float separately. All other panels extend the toolbar frame.
     readonly property bool dock: shown !== "" && shown !== "tray" && shown !== "menu"
     readonly property real panelWidth: dock ? Math.round(Notifications.dockWidth) : shown === "sound" || shown === "keyboard" ? 340 : shown === "net" || shown === "bt" ? 320 : shown === "tray" ? 280 : shown === "menu" ? 210 : 260
     readonly property real hostLeft: (win.screen?.width ?? 2560) - 30 - win.width
@@ -33,7 +33,7 @@ PanelWindow {
         top: true
         right: true
     }
-    margins.top: 33     // the pill spans y 4..34: a docked panel starts on its bottom hairline row and covers it
+    margins.top: dock ? 34 : 33
     margins.right: 30
     implicitWidth: 640
     implicitHeight: shown === "keyboard" ? 1000 : shown === "headset" ? 860 : 520
@@ -52,8 +52,8 @@ PanelWindow {
 
     Binding {
         target: Dropdown
-        property: "docked"
-        value: win.visible && win.dock
+        property: "dockHeight"
+        value: win.dock ? panel.height : 0
     }
 
     component Ease: NumberAnimation {
@@ -116,12 +116,7 @@ PanelWindow {
         width: win.opened || win.dock ? win.panelWidth : 240
         height: win.opened ? content.implicitHeight + 2 : 0
         radius: win.opened ? 20 : 14
-        // Docked: this is the hairline on the sides and bottom, the ink fill sits inside it.
-        topLeftRadius: win.dock ? 0 : radius
-        topRightRadius: win.dock ? 0 : radius
-        bottomLeftRadius: win.dock ? 22 : radius
-        bottomRightRadius: win.dock ? 22 : radius
-        color: win.dock ? win.c.hairline : Qt.alpha(win.c.surface, 0.72)
+        color: win.dock ? "transparent" : Qt.alpha(win.c.surface, 0.72)
         border.width: win.dock ? 0 : 1
         border.color: win.c.border
         clip: true
@@ -132,14 +127,10 @@ PanelWindow {
         Behavior on radius { Ease { duration: win.opened ? 520 : 340 } }
         Behavior on opacity { NumberAnimation { duration: win.opened ? 200 : 160 } }
 
-        Rectangle {
+        ToolbarFrame {
             visible: win.dock
-            x: 1
-            width: parent.width - 2
-            height: parent.height - 1
-            color: win.c.ink
-            bottomLeftRadius: 21
-            bottomRightRadius: 21
+            y: -implicitHeight
+            panelHeight: panel.height
         }
 
         // Fixed width, so the growing frame never reflows the content.

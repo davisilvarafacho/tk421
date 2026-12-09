@@ -126,7 +126,7 @@ PanelWindow {
     }
 
     function bold(s) {
-        return "<font color=\"#c9c7c4\"><b>" + s + "</b></font>"
+        return "<font color=\"" + win.c.text + "\"><b>" + s + "</b></font>"
     }
 
     function sessionCaption() {
@@ -187,12 +187,11 @@ PanelWindow {
         Keys.onEscapePressed: win.usage.open = false
     }
 
-    // The card hangs from the toolbar pill like the comms log: the pill's width, opaque ink, a hairline on the sides and
-    // bottom only. Overlay layer, so it covers the pill's bottom hairline. Toolbar squares its corners (win.usage.docked).
+    // The bar draws the upper slice of this card at its current animated height.
     Binding {
         target: win.usage
-        property: "docked"
-        value: win.visible
+        property: "dockHeight"
+        value: card.height
     }
 
     Item {
@@ -203,7 +202,7 @@ PanelWindow {
         width: Math.round(Notifications.dockWidth)
         height: win.open ? full : 0
         x: parent.width - width - 30
-        y: 33
+        y: 34
         clip: true
 
         Behavior on height { Ease { duration: win.open ? 520 : 340 } }
@@ -211,20 +210,9 @@ PanelWindow {
         // Swallows clicks on the card so they do not reach the closing area.
         MouseArea { anchors.fill: parent }
 
-        Rectangle {
-            anchors.fill: parent
-            color: win.c.hairline
-            bottomLeftRadius: 22
-            bottomRightRadius: 22
-        }
-
-        Rectangle {
-            x: 1
-            width: parent.width - 2
-            height: parent.height - 1
-            color: win.c.ink
-            bottomLeftRadius: 21
-            bottomRightRadius: 21
+        ToolbarFrame {
+            y: -implicitHeight
+            panelHeight: card.height
         }
 
         Column {

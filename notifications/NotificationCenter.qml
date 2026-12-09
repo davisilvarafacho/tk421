@@ -10,7 +10,7 @@ import "../theme"
 import "logic.js" as Logic
 
 // The comms log. It has no frame of its own: it hangs from the toolbar pill, exactly as wide, in the same opaque ink, so
-// the pill seems to grow down into it (the pill squares its bottom corners while `Notifications.docked`). One entry per
+// the pill grows down into it. One entry per
 // conversation (ConversationRow). Opened by the bell, IPC `notifications toggleCenter` or SUPER+N.
 // Prototype: prototypes/notifications/comms.html
 PanelWindow {
@@ -24,13 +24,13 @@ PanelWindow {
     property double now: Date.now()
     property var expandedKeys: []
 
-    // The pill spans y 4..34; the log starts on its bottom hairline row and covers it.
+    // The log begins directly below the 30 px pill at y = 4.
     anchors {
         top: true
         right: true
         bottom: true
     }
-    margins.top: 33
+    margins.top: 34
     margins.right: 30
     implicitWidth: Math.round(Notifications.dockWidth)
     color: "transparent"
@@ -48,8 +48,8 @@ PanelWindow {
 
     Binding {
         target: Notifications
-        property: "docked"
-        value: win.visible
+        property: "dockHeight"
+        value: sheet.height
     }
 
     component Ease: NumberAnimation {
@@ -97,21 +97,9 @@ PanelWindow {
 
         Behavior on height { Ease { duration: win.opened ? 520 : 340 } }
 
-        // The hairline on the sides and bottom (no top edge: the pill is there), then the ink inside it.
-        Rectangle {
-            anchors.fill: parent
-            color: win.c.hairline
-            bottomLeftRadius: 22
-            bottomRightRadius: 22
-        }
-
-        Rectangle {
-            x: 1
-            width: parent.width - 2
-            height: parent.height - 1
-            color: win.c.ink
-            bottomLeftRadius: 21
-            bottomRightRadius: 21
+        ToolbarFrame {
+            y: -implicitHeight
+            panelHeight: sheet.height
         }
 
         Item {
