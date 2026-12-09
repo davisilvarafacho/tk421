@@ -1,0 +1,98 @@
+# HyprFM with the TK-421 patch: the sidebar asks the icon theme for its icons ("<name>-symbolic") and keeps the
+# built-in drawings as the fallback, so TK421-Folders (folder-icons/) can draw them.
+# Based on the AUR hyprfm-git PKGBUILD (r691). Build and install with `lua hyprfm/update.lua`, not by hand.
+# A different name from the AUR package, so yay never replaces this build with an unpatched one.
+pkgname=hyprfm-tk421-git
+_src=hyprfm
+pkgver=r747.g21dcdc3
+pkgrel=1
+pkgdesc="A lightweight Qt6/QML file manager for Hyprland (TK-421 sidebar icon patch)"
+arch=('x86_64')
+url="https://github.com/soyeb-jim285/hyprfm"
+license=('MIT')
+depends=(
+    'glib2'
+    'gvfs'
+    'kwindowsystem'
+    'qt6-base'
+    'qt6-declarative'
+    'qt6-svg'
+    'qt6-wayland'
+    'xdg-utils'
+)
+makedepends=(
+    'cmake'
+    'ninja'
+    'git'
+    'zig'
+    'kwindowsystem'
+    'qt6-base'
+    'qt6-declarative'
+    'qt6-svg'
+)
+optdepends=(
+    'wl-clipboard: clipboard support via wl-copy and wl-paste'
+    'fd: fast recursive search (falls back to a built-in walker)'
+    'bat: syntax-highlighted text previews'
+    'md4c: rendered Markdown previews (via md2html)'
+    'gvfs-smb: SMB/CIFS remote browsing support'
+    'gvfs-mtp: Android phones (MTP) in the sidebar'
+    'ffmpeg: video thumbnails and audio/video metadata (via ffprobe)'
+    'poppler: PDF thumbnails, previews, and metadata (via pdftoppm/pdfinfo)'
+    'perl-image-exiftool: EXIF metadata for images (via exiftool)'
+    'udisks2: mount/unmount devices from sidebar'
+)
+provides=('hyprfm' 'hyprfm-git')
+conflicts=('hyprfm' 'hyprfm-git')
+source=(
+    "${_src}::git+https://github.com/soyeb-jim285/hyprfm.git"
+    "quill-icons::git+https://github.com/soyeb-jim285/quill-icons.git"
+    "quill::git+https://github.com/soyeb-jim285/quill.git"
+    "sidebar-theme-icons.patch"
+)
+# The patch is a local file versioned in this repo.
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+pkgver() {
+    cd "${_src}"
+    printf "r%s.g%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+prepare() {
+    cd "${_src}"
+    git submodule init
+    git config submodule.src/qml/icons.url "${srcdir}/quill-icons"
+    git config submodule.src/qml/Quill.url "${srcdir}/quill"
+    git -c protocol.file.allow=always submodule update
+    # Fails loudly when upstream changed the sidebar: update.lua then keeps the installed build.
+    git apply --verbose "${srcdir}/sidebar-theme-icons.patch"
+}
+
+build() {
+    cmake -B build -S "${_src}" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DBUILD_TESTS=OFF \
+        -DHYPRFM_DATA_DIR=/usr/share/hyprfm
+    cmake --build build --parallel
+}
+
+package() {
+    install -Dm755 "build/src/hyprfm" "${pkgdir}/usr/bin/hyprfm"
+
+    install -dm755 "${pkgdir}/usr/share/hyprfm/themes"
+    install -Dm644 "${_src}/themes/"*.toml -t "${pkgdir}/usr/share/hyprfm/themes/"
+
+    install -Dm644 "build/src/HyprFM/qmldir" "${pkgdir}/usr/share/hyprfm/HyprFM/qmldir"
+    install -Dm644 "build/src/HyprFM/hyprfm.qmltypes" \
+        "${pkgdir}/usr/share/hyprfm/HyprFM/hyprfm.qmltypes" 2>/dev/null || true
+
+    install -Dm644 "${_src}/dist/io.github.soyeb_jim285.HyprFM.desktop" \
+        "${pkgdir}/usr/share/applications/io.github.soyeb_jim285.HyprFM.desktop"
+    install -Dm644 "${_src}/dist/io.github.soyeb_jim285.HyprFM.svg" \
+        "${pkgdir}/usr/share/icons/hicolor/scalable/apps/io.github.soyeb_jim285.HyprFM.svg"
+    install -Dm644 "${_src}/dist/io.github.soyeb_jim285.HyprFM.metainfo.xml" \
+        "${pkgdir}/usr/share/metainfo/io.github.soyeb_jim285.HyprFM.metainfo.xml"
+
+    install -Dm644 "${_src}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

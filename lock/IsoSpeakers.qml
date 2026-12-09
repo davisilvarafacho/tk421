@@ -1,5 +1,7 @@
 import QtQuick
 
+import "../theme"
+
 import "logic.js" as Logic
 
 // The cava card's "Silent" scene: a stereo pair of isometric speakers in the Isoflow style (assets/iso: light top
@@ -91,7 +93,7 @@ Item {
             width: 3.6 * root.k
             height: 3 * root.k
             radius: height / 2
-            color: "#F2F0ED"
+            color: Theme.imperial.bright
             opacity: 0.18
 
             SequentialAnimation on opacity {

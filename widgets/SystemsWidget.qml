@@ -163,14 +163,14 @@ WidgetPanel {
                 width: (cores.width - (cores.cols - 1) * 3) / cores.cols
                 height: 11.5
                 radius: 1.5
-                color: "#1F1F25"
+                color: Theme.imperial.track
                 clip: true
 
                 Rectangle {
                     anchors.bottom: parent.bottom
                     width: parent.width
                     height: parent.height * Math.max(0, Math.min(100, modelData)) / 100
-                    color: "#7F7D80"
+                    color: Theme.tone("#7F7D80")
 
                     Behavior on height { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
                 }

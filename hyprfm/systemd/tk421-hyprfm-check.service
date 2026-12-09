@@ -1,0 +1,7 @@
+[Unit]
+Description=TK-421: check for a new HyprFM upstream commit (patched build)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/lua /home/tk421/Development/quickshell/hyprfm/update.lua --check

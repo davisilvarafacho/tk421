@@ -13,6 +13,7 @@ import "resources"
 import "usage"
 import "wallpaper"
 import "widgets"
+import "workspaces"
 import "services"
 
 ShellRoot {
@@ -28,6 +29,9 @@ ShellRoot {
     // The wallpaper model (folder, state, IPC) starts with the shell.
     property bool wallpaperActive: Wallpaper.active
 
+    // The workspace preview model (hover state, move window, IPC) starts with the shell.
+    property bool workspacesActive: Workspaces.active
+
     SystemStats {
         id: systemStats
     }
@@ -38,11 +42,13 @@ ShellRoot {
     Launcher {}
     ClipboardCard {}
     ResourcePanel {}
+    WorkspacePanel {}
     NotificationCenter {}
     UsageCard {}
+    UsageCard { usage: CodexUsage; providerLabel: "CODEX"; codeIcon: true }
     WallpaperStage {}
     DesktopWidgets {}
-    Dock {}
+    // Dock {}   // disabled on 2026-11-17: the user does not want the dock
     WallpaperPicker {}
     Lock {}
 }

@@ -75,8 +75,8 @@ Item {
                     width: 1
                     height: current ? 14 : major ? 10 : 6
                     color: current ? Theme.imperial.text
-                        : index < ruler.second ? "#6D6B6E"
-                        : major ? "#3D3D45" : "#2C2C33"
+                        : index < ruler.second ? Theme.tone("#6D6B6E")
+                        : major ? Theme.tone("#3D3D45") : Theme.tone("#2C2C33")
                 }
             }
         }

@@ -30,7 +30,7 @@ Item {
         anchors.centerIn: parent
         name: "keyboard"
         size: Theme.iconSize.bar
-        color: area.containsMouse || item.panelOpen ? item.c.text : (Keyboard.online ? "#B5BAC3" : "#6D727B")
+        color: area.containsMouse || item.panelOpen ? item.c.text : (Keyboard.online ? Theme.imperial.icon : Theme.imperial.iconDim)
 
         Behavior on color {
             ColorAnimation { duration: 140 }

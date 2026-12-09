@@ -1,12 +1,15 @@
 import QtQuick
 
+import "../theme"
+
 // Line graph of 0-100 samples with a faint fill under it, in brushed steel (the launcher's accent).
 Canvas {
     id: spark
 
     property var values: []
-    readonly property color steel: "#B9B6B2"
+    readonly property color steel: Theme.imperial.steel
 
+    onSteelChanged: requestPaint()
     onValuesChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
@@ -33,7 +36,7 @@ Canvas {
         ctx.lineTo(width, height)
         ctx.lineTo(0, height)
         ctx.closePath()
-        ctx.fillStyle = Qt.rgba(0.725, 0.714, 0.698, 0.10)
+        ctx.fillStyle = Qt.alpha(Theme.imperial.steel, 0.10)
         ctx.fill()
     }
 }

@@ -3,6 +3,8 @@ import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 
+import "../theme"
+
 import "../services"
 
 // Session lock. Trigger: `quickshell ipc call lock lock`.
@@ -92,7 +94,7 @@ Scope {
         id: previewWindow
 
         visible: false
-        color: "#050505"
+        color: Theme.imperial.bg
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand

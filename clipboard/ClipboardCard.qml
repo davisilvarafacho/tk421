@@ -437,7 +437,7 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     textFormat: Text.StyledText
                     text: row.kind === "image" ? "Image"
-                        : Fuzzy.markup(row.modelData.name, row.modelData.idx, row.sel ? "#ffffff" : win.c.text)
+                        : Fuzzy.markup(row.modelData.name, row.modelData.idx, row.sel ? Theme.imperial.foreground : win.c.text)
                     color: row.sel ? win.c.text : win.c.muted
                     elide: Text.ElideRight
                     font.family: row.kind === "code" ? Theme.monoFont : Theme.fontFamily

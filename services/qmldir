@@ -4,6 +4,7 @@ singleton Agenda Agenda.qml
 SystemStats SystemStats.qml
 singleton Notifications Notifications.qml
 singleton ClaudeUsage ClaudeUsage.qml
+singleton CodexUsage CodexUsage.qml
 singleton Dropdown Dropdown.qml
 singleton Hud Hud.qml
 singleton Power Power.qml
@@ -14,4 +15,6 @@ singleton Sound Sound.qml
 singleton Wallpaper Wallpaper.qml
 singleton Resources Resources.qml
 singleton Keyboard Keyboard.qml
+singleton Headset Headset.qml
 singleton Launch Launch.qml
+singleton Workspaces Workspaces.qml

@@ -1,21 +1,27 @@
 import QtQuick
 
 import "../services"
+import "../components"
 import "../theme"
 import "logic.js" as Logic
 import "../usage/logic.js" as UsageLogic
 
-// Claude plan limits: the 5 hour session and the week, each with its reset time (services/ClaudeUsage.qml).
+// Claude plan limits: the 5 hour session and the week, each with its reset time (services/w.usage.qml).
 WidgetPanel {
     id: w
 
-    property double now: Date.now()
-    readonly property bool ok: ClaudeUsage.status === "ok"
+    property var usage: ClaudeUsage
+    property string providerLabel: "Claude plan"
+    property bool codeIcon: false
 
-    label: "Claude plan"
-    icon: Qt.resolvedUrl("../assets/claude.svg")
-    aside: ok ? "updated " + UsageLogic.ago(ClaudeUsage.updatedAt, now)
-        : ClaudeUsage.status === "unknown" ? "reading…" : "offline"
+    property double now: Date.now()
+    readonly property bool ok: w.usage.status === "ok"
+
+    label: w.providerLabel
+    icon: w.codeIcon ? "" : Qt.resolvedUrl("../assets/claude.svg")
+    iconName: w.codeIcon ? "code" : ""
+    aside: ok ? "updated " + UsageLogic.ago(w.usage.updatedAt, now)
+        : w.usage.status === "unknown" ? "reading…" : "offline"
 
     component Meter: Column {
         id: m
@@ -56,13 +62,13 @@ WidgetPanel {
             width: m.width
             height: 3
             radius: 1.5
-            color: "#1F1F25"
+            color: Theme.imperial.track
 
             Rectangle {
                 width: parent.width * Math.max(0, Math.min(100, m.percent)) / 100
                 height: parent.height
                 radius: 1.5
-                color: "#B9B6B2"
+                color: Theme.imperial.steel
 
                 Behavior on width { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
             }
@@ -83,8 +89,8 @@ WidgetPanel {
     Meter {
         width: parent.width
         name: "Session, 5 hours"
-        percent: ClaudeUsage.sessionPercent
-        reset: Logic.resetLabel(ClaudeUsage.sessionResets, w.now)
+        percent: w.usage.sessionPercent
+        reset: Logic.resetLabel(w.usage.sessionResets, w.now)
         live: w.ok
     }
 
@@ -93,8 +99,8 @@ WidgetPanel {
     Meter {
         width: parent.width
         name: "Week"
-        percent: ClaudeUsage.weekPercent
-        reset: Logic.resetLabel(ClaudeUsage.weekResets, w.now)
+        percent: w.usage.weekPercent
+        reset: Logic.resetLabel(w.usage.weekResets, w.now)
         live: w.ok
     }
 }

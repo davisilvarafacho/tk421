@@ -75,7 +75,7 @@ Tile {
                     radius: width / 2
                     color: Theme.imperial.surfaceAlt
                     border.width: 1
-                    border.color: Qt.rgba(1, 1, 1, 0.12)
+                    border.color: Qt.alpha(Theme.imperial.foreground, 0.12)
                 }
 
                 Text {

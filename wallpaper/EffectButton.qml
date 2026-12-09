@@ -11,9 +11,9 @@ Item {
     id: btn
 
     property real u: 1
-    property color steel: "#B9B6B2"
-    property color steelText: "#F2F0ED"
-    property color edge: "#3F3E44"
+    property color steel: Theme.imperial.steel
+    property color steelText: Theme.imperial.bright
+    property color edge: Theme.imperial.border
 
     readonly property string effect: Wallpaper.effect
     property string label: Logic.LABELS[effect] || ""

@@ -84,7 +84,7 @@ Item {
                 id: hours
                 y: -clockBox.topOff
                 text: Qt.formatTime(clock.date, "HH")
-                color: "#F2F0ED"
+                color: Theme.imperial.bright
                 font.family: Theme.displayFont
                 font.pixelSize: root.clockPx
                 font.weight: Font.DemiBold

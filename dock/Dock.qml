@@ -22,12 +22,12 @@ PanelWindow {
     readonly property var c: Theme.imperial
 
     // Geometry, as in the prototype.
-    readonly property int dockHeight: 58
-    readonly property int cell: 44
+    readonly property int dockHeight: 62
+    readonly property int cell: 50
     readonly property int gap: 4
     readonly property int pad: 12
     readonly property int flare: 10
-    readonly property int iconSize: 32
+    readonly property int iconSize: 38
     readonly property int sepWidth: 13
     readonly property int lipWidth: 76
     readonly property int lipHeight: 6
@@ -50,7 +50,11 @@ PanelWindow {
     // 0 = the lip, 1 = the full dock. Everything that grows follows this one number.
     property real openness: shown ? 1 : 0
     readonly property bool settled: openness > 0.98
-    property real pointerX: -1
+    property real pointerX: -1             // pointer x for magnification, only once the dock has settled
+    // Pointer x in window coordinates while it is over the dock, -1 otherwise. The slots' hover comes from this, not
+    // from their own MouseArea.containsMouse: that one can miss the leave when the pointer exits the layer surface,
+    // and the icon then stayed lit.
+    property real hoverX: -1
     readonly property bool magnifying: pointerX >= 0 && settled && menuSlot === null
 
     Behavior on openness {
@@ -76,7 +80,7 @@ PanelWindow {
     // Input only on the dock itself, the edge strip while hidden, and the context menu while open.
     mask: Region {
         item: body
-        Region { item: win.shown ? null : edgeStrip }
+        Region { item: edgeStrip }
         Region { item: win.menuSlot !== null ? menu : null }
     }
 
@@ -114,6 +118,10 @@ PanelWindow {
             loose.forEach(g => out.push(g))
         }
         slots = out
+
+        // The delegates were rebuilt: the old hot slot object is gone and nothing told it the pointer left.
+        if (hotSlot !== null)
+            hotSlot = hoverX >= 0 ? (slots.find(s => s.key === hotSlot.key) ?? null) : null
 
         if (menuSlot !== null)
             menuSlot = slots.find(s => s.key === menuSlot.key) ?? null
@@ -189,15 +197,36 @@ PanelWindow {
         menuSlot = s
     }
 
+    // A function, not a binding: inside onHoveredChanged a binding can still hold the value from before the event,
+    // which stopped the hide timer for good when the pointer left (the dock stayed up).
+    function pointerInside() {
+        return bodyHover.hovered || edgeHover.hovered || menuHover.hovered
+    }
+
+    // Runs after the event has settled every handler (Qt.callLater), so it sees the final hover state.
+    function updateHover() {
+        if (pointerInside()) {
+            hideTimer.stop()
+            menuTimer.stop()
+            if (!shown && dockMode === "auto")
+                edgeTimer.restart()
+        } else {
+            edgeTimer.stop()
+            scheduleHide()
+            if (menuSlot !== null)
+                menuTimer.restart()
+        }
+    }
+
     function scheduleHide() {
         if (dockMode === "always" || menuSlot !== null)
             return
         hideTimer.restart()
     }
 
-    onShownChanged: if (!shown) pointerX = -1
-    onRevealedChanged: if (revealed && !peekTimer.running) scheduleHide()      // grown by the edge strip without entering the dock
-    onMenuSlotChanged: if (menuSlot === null && !bodyHover.hovered) scheduleHide()
+    onShownChanged: if (!shown) { pointerX = -1; hoverX = -1; hotSlot = null }
+    onRevealedChanged: if (revealed && !peekTimer.running && !pointerInside()) scheduleHide()      // grown without pointer inside
+    onMenuSlotChanged: if (menuSlot === null && !pointerInside()) scheduleHide()
 
     Connections {
         target: ToplevelManager.toplevels
@@ -243,7 +272,25 @@ PanelWindow {
     Timer {
         id: hideTimer
         interval: 380
-        onTriggered: if (!bodyHover.hovered && win.menuSlot === null && !peekTimer.running) win.revealed = false
+        onTriggered: if (!win.pointerInside() && win.menuSlot === null && !peekTimer.running) win.revealed = false
+    }
+
+    // Safety net: a leave event the compositor never delivers must not keep the dock up.
+    Timer {
+        interval: 1000
+        repeat: true
+        running: win.revealed && win.dockMode === "auto"
+        onTriggered: {
+            if (!win.pointerInside() && win.menuSlot === null && !peekTimer.running && !hideTimer.running)
+                hideTimer.restart()
+        }
+    }
+
+    // The menu goes with the dock: leaving both dismisses it, and the dock then hides through hideTimer.
+    Timer {
+        id: menuTimer
+        interval: 380
+        onTriggered: if (!win.pointerInside()) win.menuSlot = null
     }
 
     FileView {
@@ -282,12 +329,35 @@ PanelWindow {
         function status(): string {
             return "mode=" + win.dockMode + " shown=" + win.shown + " slots=" + win.slots.filter(s => s.kind === "app").length
                 + " menu=" + (win.menuSlot ? win.menuSlot.key : "none")
+                + " revealed=" + win.revealed + " hover=" + win.pointerInside()
+                + " hot=" + (win.hotSlot ? win.hotSlot.key : "none")
         }
 
         // One line per app slot: index, key, pinned, window count, focused.
         function list(): string {
             return win.slots.filter(s => s.kind === "app").map((s, i) => i + " " + s.key + (s.pinned ? " pinned" : "")
                 + " wins=" + s.wins.length + (s.wins.some(t => t.activated) ? " focused" : "")).join("\n")
+        }
+
+        // Pin or unpin a desktop entry id (for the launcher and other surfaces).
+        function pin(id: string): void {
+            if (id === "" || win.pinned.indexOf(id) >= 0)
+                return
+            win.pinned = win.pinned.concat([id])
+            win.save()
+            win.rebuild()
+        }
+
+        function unpin(id: string): void {
+            if (win.pinned.indexOf(id) < 0)
+                return
+            win.pinned = win.pinned.filter(k => k !== id)
+            win.save()
+            win.rebuild()
+        }
+
+        function isPinned(id: string): bool {
+            return win.pinned.indexOf(id) >= 0
         }
 
         function setMode(mode: string): void {
@@ -321,7 +391,7 @@ PanelWindow {
     Timer {
         id: peekTimer
         interval: 3000
-        onTriggered: win.scheduleHide()
+        onTriggered: if (!win.pointerInside()) win.scheduleHide()
     }
 
     // ---------- the edge strip (hidden state) ----------
@@ -335,12 +405,8 @@ PanelWindow {
         height: 2
 
         HoverHandler {
-            onHoveredChanged: {
-                if (hovered && win.dockMode === "auto")
-                    edgeTimer.restart()
-                else
-                    edgeTimer.stop()
-            }
+            id: edgeHover
+            onHoveredChanged: Qt.callLater(win.updateHover)
         }
     }
 
@@ -360,14 +426,20 @@ PanelWindow {
             id: bodyHover
 
             onHoveredChanged: {
-                if (hovered) {
-                    hideTimer.stop()
-                } else {
+                if (!hovered) {
                     win.pointerX = -1
-                    win.scheduleHide()
+                    win.hoverX = -1
+                    win.hotSlot = null
                 }
+                Qt.callLater(win.updateHover)
             }
-            onPointChanged: if (hovered && win.settled) win.pointerX = body.x + point.position.x
+            onPointChanged: {
+                if (!hovered)
+                    return
+                win.hoverX = body.x + point.position.x
+                if (win.settled)
+                    win.pointerX = win.hoverX
+            }
         }
 
         Shape {
@@ -426,7 +498,9 @@ PanelWindow {
                     readonly property bool running: s.kind === "app" && s.wins.length > 0
                     readonly property bool focused: running && s.wins.some(t => t.activated)
                     readonly property bool pending: s.kind === "app" && win.launching[s.key] === true
-                    readonly property bool hot: area.containsMouse || win.menuSlot === s
+                    readonly property real winX: body.x + row.x + x
+                    readonly property bool hovering: !isSep && win.hoverX >= 0 && win.hoverX >= winX && win.hoverX < winX + width
+                    readonly property bool hot: hovering || win.menuSlot === s
                     readonly property real want: win.magnifying && !isSep
                         ? Logic.magnify(win.pointerX - win.restCentre(index), win.cell, win.reach, win.mag) : 1
                     property real scaleNow: want
@@ -436,8 +510,8 @@ PanelWindow {
                     width: isSep ? win.sepWidth : win.cell * scaleNow
                     height: win.dockHeight
 
-                    onHotChanged: {
-                        if (area.containsMouse) {
+                    onHoveringChanged: {
+                        if (hovering) {
                             win.hotSlot = s
                             win.hotScale = scaleNow
                             win.hotX = slot.mapToItem(null, width / 2, 0).x
@@ -445,13 +519,14 @@ PanelWindow {
                             win.hotSlot = null
                         }
                     }
+                    Component.onCompleted: if (hovering) { win.hotSlot = s; win.hotScale = scaleNow }
                     onScaleNowChanged: if (win.hotSlot === s) { win.hotScale = scaleNow; win.hotX = slot.mapToItem(null, width / 2, 0).x }
                     onXChanged: if (win.hotSlot === s) win.hotX = slot.mapToItem(null, width / 2, 0).x
 
                     Rectangle {
                         visible: slot.isSep
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: 17
+                        y: Math.round((win.dockHeight - height) / 2)
                         width: 1
                         height: 22
                         color: win.c.hairline
@@ -566,7 +641,7 @@ PanelWindow {
     Rectangle {
         id: tip
 
-        readonly property bool on: win.hotSlot !== null && win.menuSlot === null && win.settled
+        readonly property bool on: win.hotSlot !== null && win.hoverX >= 0 && win.menuSlot === null && win.settled
 
         x: Math.round(win.hotX - width / 2)
         y: win.height - (13 + win.iconSize * win.hotScale + 10) - height
@@ -671,6 +746,11 @@ PanelWindow {
 
         Behavior on opacity { NumberAnimation { duration: 160 } }
         Behavior on y { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+
+        HoverHandler {
+            id: menuHover
+            onHoveredChanged: Qt.callLater(win.updateHover)
+        }
 
         Column {
             id: menuCol

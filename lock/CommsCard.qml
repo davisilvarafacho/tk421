@@ -124,7 +124,7 @@ Tile {
                         opacity: 0.55 * (1 - p)
 
                         ShapePath {
-                            strokeColor: "#F2F0ED"
+                            strokeColor: Theme.imperial.bright
                             strokeWidth: 1
                             fillColor: "transparent"
 
@@ -159,7 +159,7 @@ Tile {
                     width: 5
                     height: 5
                     radius: 2.5
-                    color: "#F2F0ED"
+                    color: Theme.imperial.bright
                     opacity: Notifications.dnd ? 0.18 : 1
 
                     SequentialAnimation on opacity {

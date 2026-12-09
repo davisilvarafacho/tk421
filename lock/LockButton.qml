@@ -19,8 +19,8 @@ Rectangle {
     implicitHeight: 50
     radius: area.pressed && enabledControl ? 12 : checked ? 14 : height / 2
     color: !enabledControl ? "transparent"
-         : checked ? (area.containsMouse ? "#FFFFFF" : "#F2F0ED")
-         : area.containsMouse ? "#22222A" : Theme.imperial.surfaceAlt
+         : checked ? (area.containsMouse ? Theme.imperial.foreground : Theme.imperial.bright)
+         : area.containsMouse ? Theme.tone("#22222A") : Theme.imperial.surfaceAlt
     border.width: 1
     border.color: Theme.imperial.hairline
 
@@ -31,7 +31,7 @@ Rectangle {
         anchors.centerIn: parent
         name: btn.icon
         size: 22
-        color: !btn.enabledControl ? Theme.imperial.border : btn.checked ? "#000000" : Theme.imperial.text
+        color: !btn.enabledControl ? Theme.imperial.border : btn.checked ? Theme.imperial.ink : Theme.imperial.text
         gapColor: btn.color
     }
 

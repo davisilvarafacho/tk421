@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TK-421 · Workspace preview, live windows</title>
+<style>
+  /* Second round of prototypes/workspaces/index.html (approved): the preview is bigger and each tile shows the window's real content
+     (in the shell: a live ScreencopyView of that toplevel, which works for windows on other workspaces; here a mock of the content).
+     The tiles still sit where the windows really are; a title chip appears on hover; the drag carries a miniature of the window.
+     Mock data covers: one maximised window (what the user has today), a tiled pair, a tiled trio, a floating window, the pinned PiP. */
+  :root {
+    color-scheme: dark;
+    --bg: #050505; --ink: #000; --hairline: rgba(255,255,255,.09); --surface-alt: #1a1a21; --row-hover: #0d0d10;
+    --text: #e8e6e3; --muted: #8e8b88; --faint: #75737a; --accent: #506a9b;
+    --display: "Orbitron", "Geist", ui-sans-serif, sans-serif; --ui: "Geist", ui-sans-serif, system-ui, sans-serif;
+    --ease: cubic-bezier(.22,1,.36,1);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: var(--bg); }
+  body { font-family: var(--ui); color: var(--text); overflow: hidden; -webkit-font-smoothing: antialiased; user-select: none; }
+  .wall { position: fixed; inset: 0; background: radial-gradient(1200px 600px at 70% 80%, #17171c 0%, transparent 70%), radial-gradient(900px 500px at 20% 10%, #121216 0%, transparent 70%), #08080a; }
+
+  .pill { position: fixed; top: 4px; height: 30px; display: flex; align-items: center; background: var(--ink); border: 1px solid var(--hairline); border-radius: 15px; }
+  .res { left: 30px; padding: 0 16px; gap: 14px; font: 500 10px/1 var(--display); letter-spacing: .4px; color: var(--muted); }
+  .res b { color: var(--text); font-weight: 500; }
+  .ws { left: 262px; padding: 0 12px; }
+  .cell { position: relative; width: 28px; height: 22px; display: grid; place-items: center; border-radius: 8px; font: 900 12px/1 var(--display); letter-spacing: .4px; color: var(--text);
+          transition: background 140ms, opacity 140ms, transform 200ms var(--ease); }
+  .cell span { position: relative; top: 1px; }
+  .cell::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 8px; height: 1px; margin-left: -4px; background: var(--accent); opacity: 0; }
+  .cell.active::after { opacity: 1; }
+  .cell.hover { background: var(--surface-alt); }
+  .cell .dot { position: absolute; top: 2px; right: 4px; width: 3px; height: 3px; border-radius: 50%; background: var(--faint); opacity: 0; }
+  .cell.has .dot { opacity: .9; }
+  body.dragging .cell { background: rgba(255,255,255,.035); }
+  body.dragging .cell.src { opacity: .28; }
+  body.dragging .cell.target { background: #2a2a33; transform: translateY(-1px) scale(1.08); }
+  .cell.pulse { animation: pulse 520ms var(--ease); }
+  @keyframes pulse { 0% { background: #55555f; transform: scale(1.18); } 100% { background: transparent; transform: scale(1); } }
+
+  /* ---------- the panel: 660 px (was 440), the map is 632 x 267 ---------- */
+  .panel { position: fixed; left: 262px; top: 40px; width: 660px; padding: 14px 14px 12px; background: var(--ink); border: 1px solid var(--hairline); border-radius: 18px;
+           opacity: 0; pointer-events: none; transform: translateY(-4px) scale(.985); transform-origin: 40px 0; transition: opacity 160ms, transform 260ms var(--ease); }
+  .panel.open { opacity: 1; pointer-events: auto; transform: none; }
+  .head { display: flex; align-items: baseline; justify-content: space-between; padding: 2px 6px 10px; }
+  .head h2 { font: 700 10px/1 var(--display); letter-spacing: 1.6px; }
+  .head small { font-size: 12px; color: var(--faint); }
+
+  .screen { position: relative; width: 100%; aspect-ratio: 2560 / 1080; border-radius: 10px; overflow: hidden; background: #070709; border: 1px solid var(--hairline); }
+  /* the 38 px bar reserve, drawn as a faint strip so the map reads as the real screen */
+  .screen::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3.5%; background: rgba(255,255,255,.03); border-bottom: 1px solid var(--hairline); z-index: 0; }
+  .empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--faint); font-size: 12px; line-height: 1.5; }
+  .empty b { display: block; color: var(--muted); font-weight: 500; font-size: 13px; }
+
+  .win { position: absolute; border-radius: 5px; overflow: hidden; cursor: grab; container-type: size; background: #111;
+         box-shadow: 0 0 0 1px rgba(255,255,255,.13); transition: box-shadow 140ms, opacity 160ms, filter 140ms; }
+  .win:hover { box-shadow: 0 0 0 1px rgba(255,255,255,.55); }
+  .win.pinned { cursor: default; box-shadow: 0 0 0 1px rgba(255,255,255,.2), 0 6px 18px rgba(0,0,0,.55); }
+  .win.pinned:hover { box-shadow: 0 0 0 1px rgba(255,255,255,.2), 0 6px 18px rgba(0,0,0,.55); }
+  .win.lifted { opacity: .22; }
+  /* title chip: on hover only, bottom-left, ink with the hairline like every chip in the shell */
+  .chip { position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); display: flex; align-items: center; gap: 6px; padding: 4px 9px 4px 5px;
+          background: rgba(0,0,0,.82); border: 1px solid var(--hairline); border-radius: 9px; font-size: 11px; color: var(--text);
+          opacity: 0; transform: translateY(3px); transition: opacity 140ms, transform 200ms var(--ease); z-index: 3; }
+  .win:hover .chip, .win.pinned .chip { opacity: 1; transform: none; }
+  .win.pinned .chip { opacity: .0; }
+  .win.pinned:hover .chip { opacity: 1; }
+  .chip i { font: 600 9px/1 var(--ui); font-style: normal; width: 16px; height: 16px; border-radius: 5px; background: #26262d; color: var(--muted); display: grid; place-items: center; flex: none; }
+  .chip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pinbadge { position: absolute; top: 5px; right: 5px; width: 18px; height: 18px; border-radius: 6px; background: rgba(0,0,0,.8); border: 1px solid var(--hairline); display: grid; place-items: center; color: var(--muted); z-index: 3; }
+  .pinbadge svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: square; }
+
+  /* mock window contents, sized in container units so they scale with the tile */
+  .app { position: absolute; inset: 0; display: flex; flex-direction: column; font-size: 2.2cqw; }
+  .tb { height: 6cqh; min-height: 9px; background: #1c1c22; display: flex; align-items: center; gap: 1.2cqw; padding: 0 1.6cqw; flex: none; }
+  .tb b { width: 1.6cqw; height: 1.6cqw; min-width: 4px; min-height: 4px; border-radius: 50%; background: #3a3a42; }
+  .tb u { flex: 1; height: 55%; background: #101014; border-radius: 99px; margin-left: 1cqw; }
+  .browser { background: #f1f0ee; color: #222; }
+  .browser .body { padding: 3cqw; display: grid; gap: 1.6cqw; align-content: start; }
+  .browser .h { height: 3.6cqw; width: 46%; background: #2b2b33; border-radius: 2px; }
+  .browser .l { height: 1.5cqw; background: #c9c7c3; border-radius: 1px; }
+  .browser .l.s { width: 70%; } .browser .l.m { width: 88%; }
+  .browser .img { height: 14cqh; background: linear-gradient(120deg, #9aa4b8, #6d7a96); border-radius: 3px; margin: 1cqw 0; }
+  .term { background: #0e0e11; color: #bdbbb7; font-family: ui-monospace, "JetBrains Mono", monospace; }
+  .term .body { padding: 2.4cqw; line-height: 1.55; white-space: pre; overflow: hidden; }
+  .term .p { color: #e8e6e3; } .term .d { color: #75737a; }
+  .cur { display: inline-block; width: .6em; height: 1em; background: #e8e6e3; vertical-align: -.15em; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .chat { background: #141418; }
+  .chat .body { padding: 2.4cqw; display: grid; gap: 1.6cqw; align-content: end; flex: 1; }
+  .chat .m { height: 5.2cqw; border-radius: 3cqw; background: #26262e; width: 62%; } .chat .m.r { margin-left: auto; background: #34343f; width: 48%; } .chat .m.t { width: 36%; }
+  .video { background: #000; }
+  .video .frame { position: absolute; inset: 0; background: radial-gradient(60% 80% at 30% 40%, #3a4660 0%, #14161c 70%); }
+  .video .bar { position: absolute; left: 4cqw; right: 4cqw; bottom: 4cqh; height: 2.2cqh; min-height: 3px; background: rgba(255,255,255,.18); border-radius: 9px; overflow: hidden; }
+  .video .bar i { display: block; height: 100%; width: 38%; background: #e8e6e3; animation: play 12s linear infinite; }
+  @keyframes play { from { width: 38%; } to { width: 100%; } }
+  .code { background: #0f0f13; font-family: ui-monospace, monospace; color: #8e8b88; }
+  .code .body { padding: 2.2cqw; display: grid; gap: .9cqw; }
+  .code .ln { height: 1.4cqw; border-radius: 1px; background: #2a2a33; } .code .ln.a { background: #3a4a6a; } .code .ln.b { background: #4a4a55; }
+
+  .foot { display: flex; align-items: center; gap: 8px; padding: 10px 6px 0; font-size: 12px; color: var(--faint); min-height: 28px; }
+  .foot .drag { display: none; color: var(--text); }
+  body.dragging .foot .idle { display: none; } body.dragging .foot .drag { display: inline; }
+
+  /* the drag carries a miniature of the window */
+  .ghost { position: fixed; z-index: 50; pointer-events: none; width: 220px; display: none; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.4), 0 14px 34px rgba(0,0,0,.65);
+           transform: translate(-30px, -22px) rotate(-1.5deg); transition: transform 260ms var(--ease), opacity 260ms; container-type: size; }
+  .ghost.flying { opacity: 0; }
+
+  .toast { position: fixed; left: 262px; top: 40px; display: flex; align-items: center; gap: 12px; padding: 9px 12px 9px 14px; background: var(--ink); border: 1px solid var(--hairline); border-radius: 14px;
+           font-size: 12px; color: var(--muted); opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity 180ms, transform 260ms var(--ease); }
+  .toast.show { opacity: 1; transform: none; pointer-events: auto; }
+  .toast b { color: var(--text); font-weight: 500; }
+  .toast button { border: 0; background: transparent; color: var(--text); font: 500 12px var(--ui); padding: 4px 8px; border-radius: 8px; cursor: pointer; }
+  .toast button:hover { background: var(--row-hover); }
+
+  .notes { position: fixed; left: 30px; bottom: 24px; width: 600px; font-size: 12px; line-height: 1.6; color: var(--faint); }
+  .notes h3 { font: 700 10px/1 var(--display); letter-spacing: 1.6px; color: var(--muted); margin-bottom: 10px; }
+  .notes li { margin: 0 0 4px 16px; }
+  .notes button { margin-top: 10px; border: 1px solid var(--hairline); background: transparent; color: var(--muted); font: 500 12px var(--ui); padding: 6px 12px; border-radius: 9px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="wall"></div>
+<div class="pill res"><span>CPU <b>18%</b></span><span>RAM <b>42%</b></span><span>GPU <b>9%</b></span></div>
+<div class="pill ws" id="ws"></div>
+
+<div class="panel" id="panel">
+  <div class="head"><h2 id="title">WORKSPACE 1</h2><small id="count"></small></div>
+  <div class="screen" id="screen"></div>
+  <div class="foot"><span class="idle">Drag a window onto a number to move it</span><span class="drag" id="dragMsg"></span></div>
+</div>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="undo">Undo</button></div>
+<div class="ghost" id="ghost"></div>
+
+<div class="notes">
+  <h3>REVIEW NOTES</h3>
+  <ul>
+    <li>Panel 660 px wide (was 440): the map is 632 x 267, 0.247 of the real screen, so a 2516 px window is 621 px wide.</li>
+    <li>Each tile is the window's real content, live while the panel is open (here a mock). Tiles keep the real geometry: maximised, tiled and floating windows, with the 38 px bar strip drawn faintly.</li>
+    <li>Hover a tile: it lights up and a title chip appears bottom-left. The pinned Picture-in-Picture shows on every workspace and cannot be dragged.</li>
+    <li>Drag: the ghost is a miniature of the window; drop on a number as before (silent, Undo for 5 s).</li>
+    <li>Try 1 (one maximised window, like today), 2 (tiled pair + a floating chat), 3 (tiled trio), 4 (empty).</li>
+  </ul>
+  <button id="reset">Reset mock data</button>
+</div>
+
+<script>
+(() => {
+  const SW = 2560, SH = 1080;
+  const PIN = { id: "pip", kind: "video", mark: "V", title: "Picture in picture", x: 1672, y: 689, w: 868, h: 371, pinned: true };
+  const seed = () => ({
+    1: [ { id: "w1", kind: "browser", mark: "V", title: "Docs · Quickshell", x: 22, y: 60, w: 2516, h: 998 } ],
+    2: [ { id: "w2a", kind: "browser", mark: "V", title: "Hyprland wiki", x: 22, y: 60, w: 1500, h: 998 },
+         { id: "w2b", kind: "term", mark: "G", title: "~/Development", x: 1544, y: 60, w: 994, h: 998 },
+         { id: "w2c", kind: "chat", mark: "T", title: "Telegram", x: 1180, y: 330, w: 700, h: 560, floating: true } ],
+    3: [ { id: "w3a", kind: "code", mark: "Z", title: "Workspaces.qml", x: 22, y: 60, w: 1258, h: 998 },
+         { id: "w3b", kind: "term", mark: "G", title: "htop", x: 1302, y: 60, w: 1236, h: 488 },
+         { id: "w3c", kind: "chat", mark: "T", title: "Telegram", x: 1302, y: 570, w: 1236, h: 488 } ],
+    4: []
+  });
+  let data = seed(), shown = 1, active = 1, undoInfo = null;
+
+  const ws = document.getElementById("ws"), panel = document.getElementById("panel"), screenEl = document.getElementById("screen");
+  const ghost = document.getElementById("ghost"), toast = document.getElementById("toast");
+  const cells = [];
+  for (let n = 1; n <= 4; n++) { const c = document.createElement("div"); c.className = "cell"; c.dataset.n = n; c.innerHTML = `<span>${n}</span><i class="dot"></i>`; ws.appendChild(c); cells.push(c); }
+  const pinIcon = '<svg viewBox="0 0 24 24"><path d="M9 3h6v6l3 4H6l3-4zM12 13v8"/></svg>';
+
+  const lines = n => Array.from({ length: n }, (_, i) => `<div class="l ${i % 3 === 0 ? "m" : i % 3 === 1 ? "s" : ""}"></div>`).join("");
+  const content = k => ({
+    browser: `<div class="app browser"><div class="tb"><b></b><b></b><b></b><u></u></div><div class="body"><div class="h"></div>${lines(5)}<div class="img"></div>${lines(4)}</div></div>`,
+    term: `<div class="app term"><div class="tb"><b></b><b></b><b></b></div><div class="body"><span class="d">~/Development</span>\n<span class="p">❯</span> ls\nquickshell  hs80-headset  agenda\n<span class="p">❯</span> htop\n<span class="d">  1  [|||||     ] 24.1%</span>\n<span class="d">  2  [||        ]  8.3%</span>\n<span class="p">❯</span> <span class="cur"></span></div></div>`,
+    chat: `<div class="app chat"><div class="tb"><b></b><b></b><b></b></div><div class="body"><div class="m"></div><div class="m r"></div><div class="m t"></div><div class="m r"></div></div></div>`,
+    video: `<div class="video"><div class="frame"></div><div class="bar"><i></i></div></div>`,
+    code: `<div class="app code"><div class="tb"><b></b><b></b><b></b></div><div class="body">${Array.from({ length: 22 }, (_, i) => `<div class="ln ${i % 5 === 0 ? "a" : i % 4 === 0 ? "b" : ""}" style="width:${40 + (i * 37) % 50}%"></div>`).join("")}</div></div>`
+  })[k];
+
+  function refreshCells() { cells.forEach(c => { const n = +c.dataset.n; c.classList.toggle("active", n === active); c.classList.toggle("has", data[n].length > 0); }); }
+
+  function renderPreview(n) {
+    shown = n;
+    const real = data[n].length;
+    document.getElementById("title").textContent = "WORKSPACE " + n;
+    document.getElementById("count").textContent = real === 0 ? "Empty" : real + (real === 1 ? " window" : " windows");
+    screenEl.innerHTML = "";
+    if (real === 0) { const e = document.createElement("div"); e.className = "empty"; e.innerHTML = "<div><b>Nothing here yet</b>Drop a window on this number to start it</div>"; screenEl.appendChild(e); }
+    data[n].concat([PIN]).forEach(w => {
+      const el = document.createElement("div");
+      el.className = "win" + (w.pinned ? " pinned" : ""); el.dataset.id = w.id;
+      Object.assign(el.style, { left: w.x / SW * 100 + "%", top: w.y / SH * 100 + "%", width: w.w / SW * 100 + "%", height: w.h / SH * 100 + "%", zIndex: w.pinned ? 5 : w.floating ? 4 : 1 });
+      el.innerHTML = content(w.kind) + `<div class="chip"><i>${w.mark}</i><span></span></div>` + (w.pinned ? `<div class="pinbadge">${pinIcon}</div>` : "");
+      el.querySelector(".chip span").textContent = w.pinned ? w.title + " · follows you" : w.title;
+      if (!w.pinned) el.addEventListener("pointerdown", e => startDrag(e, w, el));
+      screenEl.appendChild(el);
+    });
+  }
+
+  let openT = 0, closeT = 0, dragging = null;
+  const overPill = () => ws.matches(":hover"), overPanel = () => panel.matches(":hover");
+  function open(n) { clearTimeout(closeT); renderPreview(n); panel.classList.add("open"); hideToast(); cells.forEach(c => c.classList.toggle("hover", +c.dataset.n === n)); }
+  function scheduleClose() { clearTimeout(closeT); closeT = setTimeout(() => { if (dragging || overPill() || overPanel()) return; panel.classList.remove("open"); cells.forEach(c => c.classList.remove("hover")); }, 180); }
+  cells.forEach(c => {
+    c.addEventListener("pointerenter", () => { if (dragging) return; clearTimeout(openT); const n = +c.dataset.n; openT = setTimeout(() => open(n), panel.classList.contains("open") ? 0 : 120); });
+    c.addEventListener("pointerleave", () => { clearTimeout(openT); scheduleClose(); });
+    c.addEventListener("click", () => { active = +c.dataset.n; refreshCells(); });
+  });
+  panel.addEventListener("pointerleave", scheduleClose);
+
+  function startDrag(e, w, el) {
+    if (e.button !== 0) return;
+    const sx = e.clientX, sy = e.clientY; let started = false;
+    const move = ev => {
+      if (!started && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
+      if (!started) {
+        started = true; dragging = { w, from: shown, el }; document.body.classList.add("dragging"); el.classList.add("lifted");
+        ghost.innerHTML = content(w.kind); ghost.style.height = 220 * w.h / w.w + "px"; ghost.style.display = "block"; ghost.classList.remove("flying"); ghost.style.opacity = 1;
+        cells.forEach(c => c.classList.toggle("src", +c.dataset.n === shown));
+      }
+      ghost.style.left = ev.clientX + "px"; ghost.style.top = ev.clientY + "px";
+      const t = targetAt(ev.clientX, ev.clientY); cells.forEach(c => c.classList.toggle("target", c === t));
+      document.getElementById("dragMsg").textContent = t ? `Move to workspace ${t.dataset.n}` : "Drop it on a number";
+    };
+    const up = ev => {
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+      if (!started) return;
+      const t = targetAt(ev.clientX, ev.clientY), d = dragging;
+      document.body.classList.remove("dragging"); cells.forEach(c => c.classList.remove("target", "src"));
+      if (t) {
+        const r = t.getBoundingClientRect(); ghost.classList.add("flying");
+        ghost.style.left = r.left + r.width / 2 + "px"; ghost.style.top = r.top + r.height / 2 + "px"; ghost.style.transform = "translate(-50%,-50%) scale(.1)";
+        setTimeout(() => { ghost.style.display = "none"; ghost.style.transform = ""; }, 280);
+        moveWindow(d.w, d.from, +t.dataset.n, true); t.classList.remove("pulse"); void t.offsetWidth; t.classList.add("pulse");
+      } else { ghost.style.display = "none"; d.el.classList.remove("lifted"); }
+      dragging = null; scheduleClose();
+    };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+  }
+  function targetAt(x, y) { const el = document.elementFromPoint(x, y), c = el && el.closest(".cell"); return c && +c.dataset.n !== shown ? c : null; }
+
+  function moveWindow(w, from, to, offerUndo) {
+    data[from] = data[from].filter(x => x.id !== w.id); data[to].push(w); refreshCells(); renderPreview(from);
+    if (offerUndo) {
+      undoInfo = { w, from, to };
+      document.getElementById("toastMsg").innerHTML = `<b></b> moved to workspace ${to}`; document.querySelector("#toastMsg b").textContent = w.title;
+      panel.classList.remove("open"); toast.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(hideToast, 5000);
+    }
+  }
+  function hideToast() { toast.classList.remove("show"); undoInfo = null; }
+  document.getElementById("undo").addEventListener("click", () => { if (!undoInfo) return; const u = undoInfo; hideToast(); moveWindow(u.w, u.to, u.from, false); });
+  document.getElementById("reset").addEventListener("click", () => { data = seed(); hideToast(); refreshCells(); renderPreview(shown); });
+  refreshCells(); renderPreview(1);
+})();
+</script>
+</body>
+</html>

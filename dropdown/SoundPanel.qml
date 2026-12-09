@@ -91,7 +91,7 @@ Item {
                 width: Math.round(parent.width * slider.ghost)
                 height: 4
                 radius: 2
-                color: Qt.rgba(0.91, 0.9, 0.89, 0.22)
+                color: Qt.alpha(Theme.imperial.text, 0.22)
             }
 
             Rectangle {

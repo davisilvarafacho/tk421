@@ -21,7 +21,7 @@ Rectangle {
     opacity: enabled ? 1 : 0.35
 
     color: danger ? (area.containsMouse ? c.danger : Qt.alpha(c.danger, 0.55))
-        : primary ? (area.containsMouse ? "#24242C" : c.surfaceAlt)
+        : primary ? (area.containsMouse ? Theme.tone("#24242C") : c.surfaceAlt)
         : (area.containsMouse ? c.surfaceAlt : "transparent")
 
     Behavior on color { ColorAnimation { duration: 120 } }

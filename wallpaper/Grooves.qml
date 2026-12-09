@@ -1,5 +1,7 @@
 import QtQuick
 
+import "../theme"
+
 // The ribbed steel of the door: a flat base crossed by horizontal grooves (a dark line over a light one).
 Rectangle {
     id: g
@@ -10,7 +12,7 @@ Rectangle {
     Rectangle {
         width: parent.width
         height: 1
-        color: Qt.rgba(1, 1, 1, 0.045)
+        color: Qt.alpha(Theme.imperial.foreground, 0.045)
     }
 
     Repeater {
@@ -27,14 +29,14 @@ Rectangle {
                 y: 33 * g.u
                 width: parent.width
                 height: 2 * g.u
-                color: Qt.rgba(0, 0, 0, 0.6)
+                color: Qt.alpha(Theme.imperial.ink, 0.6)
             }
 
             Rectangle {
                 y: 35 * g.u
                 width: parent.width
                 height: g.u
-                color: Qt.rgba(1, 1, 1, 0.05)
+                color: Qt.alpha(Theme.imperial.foreground, 0.05)
             }
         }
     }

@@ -14,8 +14,8 @@ Rectangle {
     width: main ? 52 : 44
     height: width
     radius: width / 2
-    color: main ? (area.containsMouse ? "#FFFFFF" : Theme.imperial.text)
-                : (area.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent")
+    color: main ? (area.containsMouse ? Theme.imperial.foreground : Theme.imperial.text)
+                : (area.containsMouse ? Qt.alpha(Theme.imperial.foreground, 0.06) : "transparent")
     scale: area.pressed ? 0.94 : 1
 
     Behavior on color { ColorAnimation { duration: 120 } }
@@ -25,7 +25,7 @@ Rectangle {
         anchors.centerIn: parent
         name: button.glyph
         size: button.main ? 26 : 22
-        color: button.main ? "#000000" : Theme.imperial.text
+        color: button.main ? Theme.imperial.ink : Theme.imperial.text
     }
 
     MouseArea {

@@ -74,11 +74,14 @@ Item {
         opacity: 1 - toast.rise
         transform: Translate { y: toast.rise * 8 }
 
-        // A click on the body marks it read and closes the popup.
+        // A click on the body runs the app's default action (Telegram opens the chat); without one it only closes the popup.
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
-            onClicked: toast.dismissed()
+            onClicked: {
+                if (!Notifications.invokeDefault(toast.entry))
+                    toast.dismissed()
+            }
         }
 
         AppTile {

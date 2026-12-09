@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imperial Files</title>
+<style>
+  /* File (mimetype) icons for TK421-Folders, next to the approved HOLOGRAM folders (imperial.html).
+     A file is an Imperial datapad standing upright in isometric 3D: a steel slab with a cut top corner, a dark screen
+     and a lit Star Wars symbol that only hints at the type. Folders lie flat (crates), files stand (datapads), so the
+     two read apart at a glance. Isoflow greys, no hue; every icon is generated on a 64 px grid by the script below. */
+  :root {
+    --ink: #000000; --hair: rgba(255, 255, 255, 0.09); --surface: #0C0B0D; --raise: #1A1A21;
+    --text: #E8E6E3; --muted: #8E8B88; --dim: #5E5C5A; --steel: #B9B6B2;
+    --ui: "Geist", ui-sans-serif, system-ui, sans-serif; --display: "Orbitron", "Geist", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: #0e0e11; }
+  body { margin: 0; color: var(--text); font: 13px/1.45 var(--ui); }
+  ::selection { background: var(--steel); color: #000; }
+  .page { max-width: 1180px; margin: 0 auto; padding: 32px 16px 64px; display: flex; flex-direction: column; gap: 40px; }
+  h1 { margin: 0; font: 600 15px var(--display); letter-spacing: 0.22em; }
+  header p { margin: 6px 0 0; color: var(--muted); max-width: 78ch; }
+  h2 { margin: 0 0 14px; font: 600 11px var(--display); letter-spacing: 0.24em; color: var(--muted); }
+  .note { color: var(--muted); max-width: 80ch; margin: 0 0 14px; }
+  code { font-family: "Monaspace Neon", ui-monospace, monospace; font-size: 11.5px; color: var(--steel); }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+  .tile { background: var(--surface); border: 1px solid #1f1f25; border-radius: 10px; padding: 14px 10px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+  .tile b { font: 600 9.5px var(--display); letter-spacing: 0.14em; color: var(--text); }
+  .tile span { font-size: 11px; color: var(--dim); margin-top: -4px; }
+  svg.ic { display: block; flex: none; overflow: visible; }
+
+  .hero { display: flex; gap: 8px; flex-wrap: wrap; }
+  .hcard { flex: 1 1 260px; background: var(--surface); border: 1px solid #1f1f25; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .hcard b { font: 600 10.5px var(--display); letter-spacing: 0.18em; color: var(--muted); align-self: flex-start; }
+
+  .ramp { background: var(--surface); border: 1px solid #1f1f25; border-radius: 10px; padding: 14px; }
+  .rr { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  .rr + .rr { margin-top: 14px; }
+  .rr small { color: var(--dim); font-size: 10px; display: block; text-align: center; margin-top: 4px; }
+
+  .win { display: grid; grid-template-columns: 196px 1fr; grid-template-rows: 40px 1fr; min-height: 560px; background: var(--surface); border: 1px solid var(--hair); border-radius: 12px; overflow: hidden; }
+  .win .side { grid-row: 1 / 3; background: #000; padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid #14141a; }
+  .win .side .sec { font: 600 9.5px var(--display); letter-spacing: 0.2em; color: var(--dim); padding: 6px 10px 8px; }
+  .win .item { padding: 6px 10px; border-radius: 8px; color: #B5BAC3; }
+  .win .item.on { background: var(--raise); color: var(--text); }
+  .win .bar { background: #050505; border-bottom: 1px solid #14141a; display: flex; align-items: center; padding: 0 16px; gap: 8px; color: var(--muted); font-size: 12px; }
+  .win .bar b { color: var(--text); font-weight: 500; }
+  .win .grid { padding: 20px; display: grid; grid-template-columns: repeat(auto-fill, 112px); grid-auto-rows: 118px; gap: 6px; align-content: start; }
+  .win .it { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 4px 6px; border-radius: 8px; border: 1px solid transparent; font-size: 12px; text-align: center; overflow: hidden; }
+  .win .it span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .win .it.hover { background: #0D0D10; }
+  .win .it.sel { background: rgba(185, 182, 178, 0.14); border-color: rgba(185, 182, 178, 0.5); }
+  .list { margin-top: 0; }
+  .list .lr { display: flex; align-items: center; gap: 10px; padding: 5px 16px; font-size: 12.5px; border-top: 1px solid #141418; }
+  .list .lr:first-child { border-top: 0; }
+  .list .lr em { margin-left: auto; font-style: normal; color: var(--dim); font-size: 11.5px; }
+
+  .legend { color: var(--muted); font-size: 12px; max-width: 92ch; padding-left: 18px; }
+  .legend li { margin: 5px 0; }
+  .legend b { color: var(--text); font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <h1>IMPERIAL FILES</h1>
+    <p>File icons for <code>TK421-Folders</code>. A file is a datapad standing upright: steel slab, cut corner, dark
+       screen with a lit symbol. Folders lie flat as crates and files stand, so the grid sorts itself at a glance.
+       Symbols only hint at the type.</p>
+  </header>
+
+  <section>
+    <h2>THE SET, 64 PX</h2>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <section>
+    <h2>UP CLOSE, 160 PX</h2>
+    <div class="hero" id="hero"></div>
+  </section>
+
+  <section>
+    <h2>SIZES</h2>
+    <p class="note">16 and 24 px show up in HyprFM's list view, 48 to 96 px in the grid.</p>
+    <div class="ramp" id="ramp"></div>
+  </section>
+
+  <section>
+    <h2>IN HYPRFM, GRID</h2>
+    <div class="win" id="win"></div>
+  </section>
+
+  <section>
+    <h2>IN HYPRFM, LIST</h2>
+    <div class="win" style="min-height:0"><div class="side"><div class="sec">PLACES</div><div class="item on">Home</div><div class="item">Recents</div><div class="item">Trash</div></div><div class="bar"><span>~</span><span>/</span><b>Projects</b></div><div class="list" id="list"></div></div>
+  </section>
+
+  <section>
+    <h2>NOTES</h2>
+    <ul class="legend">
+      <li><b>Symbols:</b> text is Aurebesh-like lines, code an astromech dome, images the binary sunset, audio the holo
+          spectrum, video Leia's hologram, archives Han in carbonite (frozen, packed), PDF the Death Star plans,
+          documents the data card, spreadsheets a targeting grid, presentations a holo briefing, programs a lit
+          lightsaber, fonts an Aurebesh letter, disk images a holocron, web pages a galaxy, unknown files a cursor.</li>
+      <li>Images, audio, video and documents reuse the symbols of their folders (Pictures, Music, Videos,
+          Documents), so a file and its folder match.</li>
+      <li>The theme only covers these generic types plus their usual names (<code>text-x-python</code>,
+          <code>application-zip</code>, <code>image-png</code>…). Anything else still falls back to Adwaita.</li>
+      <li>Image and video files show thumbnails in HyprFM when it can make one; the icon is what you see before that
+          and for files it cannot preview.</li>
+    </ul>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  var TOP = "#acacaf", LEFT = "#727275", RIGHT = "#555558", LID = "#cccccf", HATCH = "#959598", LIGHT = "#f4f2ef";
+  var SCREEN = "#2a2a2d", GLOW = "#e4e4e8";
+
+  function makeP(k, ox, oy) {
+    return function (x, y, z) { return [ox + (x - y) * 0.866 * k, oy + (x + y) * 0.5 * k - z * k]; };
+  }
+  function pts(a) { return a.map(function (p) { return p[0].toFixed(2) + "," + p[1].toFixed(2); }).join(" "); }
+  function poly(a, fill, extra) { return '<polygon points="' + pts(a) + '" fill="' + fill + '"' + (extra || "") + '/>'; }
+  function line(a, stroke, w, extra) { return '<polyline points="' + pts(a) + '" fill="none" stroke="' + stroke + '" stroke-width="' + w + '"' + (extra || "") + '/>'; }
+  function box(P, x0, x1, y0, y1, z0, z1, top, left, right) {
+    return poly([P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0)], left) +
+           poly([P(x1, y0, z1), P(x1, y1, z1), P(x1, y1, z0), P(x1, y0, z0)], right) +
+           poly([P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)], top);
+  }
+  function wrap(inner, size) {
+    return '<svg class="ic" xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 64 64">' + inner + '</svg>';
+  }
+
+  /* Symbols in a +-10 box. E = the lit mark, C = cut-outs (the screen), L = the brightest detail. */
+  function symbol(kind, E, C, L) {
+    switch (kind) {
+      case "text": /* Aurebesh-like lines */
+        return '<path d="M-8-7H-2M0-7H6M-8-3H3M5-3H8M-8 1H-4M-2 1H5M-8 5H1M3 5H7M-8 9H-3" stroke="' + E + '" stroke-width="1.9"/>';
+      case "code": /* astromech dome */
+        return '<path d="M-8 1.5A8 8 0 0 1 8 1.5Z" fill="' + E + '"/><rect x="-8" y="3" width="16" height="6.5" fill="' + E + '"/>' +
+               '<path d="M-8 5.6H8" stroke="' + C + '" stroke-width="1"/><circle cx="-2" cy="-3" r="2" fill="' + C + '"/>' +
+               '<circle cx="-2" cy="-3" r="0.9" fill="' + L + '"/><rect x="2.4" y="-3.6" width="3.2" height="2.2" fill="' + C + '"/>';
+      case "image": /* binary sunset */
+        return '<circle cx="-3.5" cy="-2" r="4.4" fill="' + E + '"/><circle cx="5" cy="-0.5" r="2.8" fill="' + E + '"/>' +
+               '<path d="M-10 9.5V4.5Q-5 1.5 0 4.5Q5 7 10 3.5V9.5Z" fill="' + E + '"/>' +
+               '<path d="M-10 4.2Q-5 1.2 0 4.2Q5 6.7 10 3.2" fill="none" stroke="' + C + '" stroke-width="1.2"/>';
+      case "audio": /* holo spectrum */
+        var h = [6, 13, 19, 11, 5], r = "";
+        for (var j = 0; j < 5; j++) r += '<rect x="' + (-9.5 + j * 4) + '" y="' + (-h[j] / 2) + '" width="2.8" height="' + h[j] + '" fill="' + E + '"/>';
+        return r;
+      case "video": /* Leia's hologram */
+        return '<path d="M-2 8L-8-9.5H8L2 8Z" fill="' + E + '" fill-opacity="0.35"/>' +
+               '<circle cy="-5" r="2.3" fill="' + E + '"/><path d="M-3-2H3L4.2 5H-4.2Z" fill="' + E + '"/>' +
+               '<rect x="-6" y="7.5" width="12" height="2.5" fill="' + E + '"/>';
+      case "archive": /* Han in carbonite */
+        return '<rect x="-7" y="-10" width="14" height="20" fill="' + E + '"/>' +
+               '<path d="M-3-6Q0-9 3-6V-1Q0 1.5-3-1Z" fill="' + C + '"/>' +
+               '<rect x="-5.5" y="2.5" width="2.6" height="3.2" fill="' + C + '"/><rect x="2.9" y="2.5" width="2.6" height="3.2" fill="' + C + '"/>' +
+               '<path d="M-7-8H-5M-7-4H-5M-7 0H-5M5-8H7M5-4H7M5 0H7" stroke="' + C + '" stroke-width="0.9"/>' +
+               '<rect x="-1" y="7" width="2" height="1.6" fill="' + L + '"/>';
+      case "pdf": /* Death Star plans, wireframe */
+        return '<circle r="9" fill="none" stroke="' + E + '" stroke-width="1.4"/>' +
+               '<path d="M-9 0H9M-7.8-4.5H7.8M-7.8 4.5H7.8" stroke="' + E + '" stroke-width="0.9"/>' +
+               '<ellipse rx="4" ry="9" fill="none" stroke="' + E + '" stroke-width="0.9"/>' +
+               '<circle cx="-3.6" cy="-4.2" r="2.5" fill="' + E + '"/><circle r="1.4" fill="' + L + '"/>';
+      case "document": /* data card */
+        return '<path d="M-6.5-9.5H3L7.5-5V9.5H-6.5Z" fill="' + E + '"/>' +
+               '<path d="M-3.5-2H4.5M-3.5 2H4.5M-3.5 6H1" stroke="' + C + '" stroke-width="1.6"/>' +
+               '<rect x="-4" y="-7.5" width="4" height="2.4" fill="' + C + '"/>';
+      case "spreadsheet": /* targeting grid */
+        return '<rect x="-9" y="-9" width="18" height="18" fill="none" stroke="' + E + '" stroke-width="1.4"/>' +
+               '<path d="M-3-9V9M3-9V9M-9-3H9M-9 3H9" stroke="' + E + '" stroke-width="0.9"/>' +
+               '<rect x="3" y="-3" width="6" height="6" fill="' + E + '"/><rect x="5.2" y="-0.8" width="1.6" height="1.6" fill="' + C + '"/>';
+      case "presentation": /* holo briefing */
+        return '<circle cy="-2.5" r="5" fill="' + E + '"/><ellipse cy="-2.5" rx="9.5" ry="2.6" fill="none" stroke="' + E + '" stroke-width="1.2"/>' +
+               '<path d="M-5.6-2.5A5.6 1.6 0 0 0 5.6-2.5" fill="none" stroke="' + C + '" stroke-width="1"/>' +
+               '<path d="M0 4V8.5M-6 9.2H6" stroke="' + E + '" stroke-width="1.7"/>';
+      case "executable": /* a lit lightsaber */
+        return '<rect x="-2.3" y="-10.5" width="4.6" height="13" fill="' + L + '" fill-opacity="0.25"/>' +
+               '<rect x="-1" y="-10.5" width="2" height="13" fill="' + L + '"/>' +
+               '<rect x="-2" y="2.5" width="4" height="8" fill="' + E + '"/>' +
+               '<path d="M-2 4.6H2M-2 6.8H2" stroke="' + C + '" stroke-width="0.8"/>';
+      case "font": /* an Aurebesh-like letter */
+        return '<path d="M-7-8H7M-7-8V0L7 8M7-8V-2M-7 8H-1" fill="none" stroke="' + E + '" stroke-width="2.2" stroke-linejoin="miter"/>';
+      case "disk": /* holocron */
+        return '<path d="M0-9.5L8.2-4.75V4.75L0 9.5L-8.2 4.75V-4.75Z" fill="' + E + '"/>' +
+               '<path d="M-8.2-4.75L0 0L8.2-4.75M0 0V9.5" stroke="' + C + '" stroke-width="1.2"/>' +
+               '<circle cy="-4.75" r="1.4" fill="' + C + '"/>';
+      case "web": /* a galaxy */
+        return '<path d="M0.5 0A1.2 1.2 0 1 0-0.7 1.2A3.4 3.4 0 1 0 2.7-2.2A5.8 5.8 0 1 0-3.1 3.6A8.4 8.4 0 1 0 5.3-4.8" fill="none" stroke="' + E + '" stroke-width="1.4"/>' +
+               '<circle r="1.4" fill="' + L + '"/>';
+      case "unknown": /* a cursor */
+        return '<rect x="-6" y="-2" width="5" height="4" fill="' + E + '"/>';
+    }
+    return "";
+  }
+
+  /* The datapad: W wide, T thick, H tall, standing; the front (y = T) faces left in the isometric view. */
+  function datapad(kind, size) {
+    var W = 30, T = 4, H = 42, CUT = 7, k = 1;
+    var P = makeP(k, 32 - (W - T) / 2 * 0.866 * k, 44);
+    var s = "";
+    /* floor shadow */
+    s += poly([P(-1, T + 1, 0), P(W + 1, T + 1, 0), P(W + 4, -3, 0), P(2, -3, 0)], "#000", ' fill-opacity="0.35"');
+    /* right edge, chamfer, top */
+    s += poly([P(W, 0, H - CUT), P(W, T, H - CUT), P(W, T, 0), P(W, 0, 0)], RIGHT);
+    s += poly([P(W - CUT, 0, H), P(W - CUT, T, H), P(W, T, H - CUT), P(W, 0, H - CUT)], "#8d8d90");
+    s += poly([P(0, 0, H), P(W - CUT, 0, H), P(W - CUT, T, H), P(0, T, H)], LID);
+    /* front face with the cut corner */
+    s += poly([P(0, T, H), P(W - CUT, T, H), P(W, T, H - CUT), P(W, T, 0), P(0, T, 0)], "#98989b");
+    s += line([P(0, T, H), P(W - CUT, T, H), P(W, T, H - CUT)], "#e4e4e6", 0.8, ' stroke-opacity="0.6"');
+    /* screen */
+    var sx0 = 3, sx1 = W - 3, sz0 = 8, sz1 = H - 9;
+    s += poly([P(sx0, T, sz1), P(sx1, T, sz1), P(sx1, T, sz0), P(sx0, T, sz0)], SCREEN);
+    s += poly([P(sx0, T, sz1), P(sx1, T, sz1), P(sx1, T, sz1 - 1.2), P(sx0 + 1.2, T, sz1 - 1.2), P(sx0 + 1.2, T, sz0), P(sx0, T, sz0)], "#151517");
+    /* status pips and a key under the screen */
+    for (var i = 0; i < 3; i++) { var x = 4 + i * 3.4; s += poly([P(x, T, 5), P(x + 2, T, 5), P(x + 2, T, 3), P(x, T, 3)], LIGHT); }
+    s += poly([P(W - 10, T, 5.4), P(W - 4, T, 5.4), P(W - 4, T, 2.6), P(W - 10, T, 2.6)], "#6a6a6d");
+    /* the symbol, on the screen plane */
+    var c = P(W / 2, T, (sz0 + sz1) / 2), sc = 1.12;
+    var m = [sc * 0.866 * k, sc * 0.5 * k, 0, sc * k, c[0], c[1]].map(function (n) { return n.toFixed(3); }).join(" ");
+    s += '<g transform="matrix(' + m + ')">' + symbol(kind, GLOW, SCREEN, "#ffffff") + '</g>';
+    return wrap(s, size);
+  }
+
+  /* The approved folder (HOLOGRAM), for the mixed views. */
+  function folderSymbol(kind, E, C, L) {
+    var map = { home: "pdf", pictures: "image", music: "audio", videos: "video", documents: "document" };
+    return symbol(map[kind] || kind, E, C, L);
+  }
+  function crate(P, open) {
+    var X = 36, Y = 36, Z = 12, s = box(P, 0, X, 0, Y, 0, Z, TOP, LEFT, RIGHT);
+    s += poly([P(0, Y, 2.6), P(X, Y, 2.6), P(X, Y, 0), P(0, Y, 0)], "#606063");
+    s += poly([P(X, 0, 2.6), P(X, Y, 2.6), P(X, Y, 0), P(X, 0, 0)], "#454548");
+    for (var i = 0; i < 3; i++) { var x = 23 + i * 3.8; s += poly([P(x, Y, 8), P(x + 2.2, Y, 8), P(x + 2.2, Y, 5.8), P(x, Y, 5.8)], LIGHT); }
+    for (var v = 0; v < 4; v++) { var y = 6 + v * 3.4; s += line([P(X, y, 9.2), P(X, y, 4.4)], "#3c3c3f", 1); }
+    s += line([P(0, Y, Z), P(X, Y, Z), P(X, 0, Z)], "#e4e4e6", 0.9, ' stroke-opacity="0.55"');
+    s += poly([P(8, 8, Z), P(32, 8, Z), P(32, 32, Z), P(8, 32, Z)], HATCH);
+    s += poly([P(8, 8, Z), P(32, 8, Z), P(32, 9.8, Z), P(9.8, 9.8, Z), P(9.8, 32, Z), P(8, 32, Z)], "#6a6a6d");
+    s += box(P, 0, 5, 3, 19, Z, Z + 4, LID, "#8d8d90", "#7a7a7d");
+    return s;
+  }
+  function folder(kind, size) {
+    if (!kind) return wrap(crate(makeP(0.86, 32, 28)), size);
+    var P = makeP(0.68, 32, 38), s = crate(P), c = P(20, 20, 12);
+    s += '<polygon points="' + (c[0] - 1.6).toFixed(2) + ',' + c[1].toFixed(2) + ' ' + (c[0] + 1.6).toFixed(2) + ',' + c[1].toFixed(2) + ' 42,27 22,27" fill="' + LIGHT + '" fill-opacity="0.07"/>';
+    s += '<ellipse cx="' + c[0] + '" cy="' + c[1] + '" rx="3.2" ry="1.6" fill="' + LIGHT + '"/>';
+    s += '<g transform="translate(32 16)" opacity="0.92">' + folderSymbol(kind, "#e4e4e8", "#0c0b0d", "#ffffff") + '</g>';
+    return wrap(s, size);
+  }
+
+  var KINDS = [
+    ["text", "TEXT", "Aurebesh lines"], ["code", "CODE", "astromech"], ["image", "IMAGE", "binary sunset"],
+    ["audio", "AUDIO", "holo spectrum"], ["video", "VIDEO", "hologram"], ["archive", "ARCHIVE", "carbonite"],
+    ["pdf", "PDF", "Death Star plans"], ["document", "DOCUMENT", "data card"], ["spreadsheet", "SPREADSHEET", "targeting grid"],
+    ["presentation", "SLIDES", "holo briefing"], ["executable", "PROGRAM", "lightsaber"], ["font", "FONT", "Aurebesh letter"],
+    ["disk", "DISK IMAGE", "holocron"], ["web", "WEB PAGE", "galaxy"], ["unknown", "UNKNOWN", "cursor"]
+  ];
+
+  document.getElementById("tiles").innerHTML = KINDS.map(function (k) {
+    return '<div class="tile">' + datapad(k[0], 64) + '<b>' + k[1] + '</b><span>' + k[2] + '</span></div>';
+  }).join("");
+
+  document.getElementById("hero").innerHTML = [["archive", "CARBONITE"], ["executable", "LIGHTSABER"], ["pdf", "DEATH STAR PLANS"], ["code", "ASTROMECH"]].map(function (p) {
+    return '<div class="hcard"><b>' + p[1] + '</b>' + datapad(p[0], 160) + '</div>';
+  }).join("");
+
+  var SIZES = [16, 24, 32, 48, 64, 96];
+  document.getElementById("ramp").innerHTML = ["text", "image", "archive", "executable"].map(function (t) {
+    return '<div class="rr">' + SIZES.map(function (z) { return '<div>' + datapad(t, z) + '<small>' + z + '</small></div>'; }).join("") + '</div>';
+  }).join("");
+
+  var GRID = [
+    [null, "Development", 1], ["documents", "Documents", 1], ["pictures", "Pictures", 1],
+    ["text", "notes.txt"], ["code", "deploy.sh"], ["pdf", "plans.pdf"], ["image", "twin-suns.png"],
+    ["audio", "cantina.flac"], ["video", "briefing.mp4"], ["archive", "backup.tar.gz"], ["document", "report.odt"],
+    ["spreadsheet", "budget.ods"], ["presentation", "deck.odp"], ["executable", "hyperdrive"], ["font", "Aurebesh.ttf"],
+    ["disk", "archlinux.iso"], ["web", "index.html"], ["unknown", "data.bin"]
+  ];
+  var h = '<div class="side"><div class="sec">PLACES</div><div class="item on">Home</div><div class="item">Recents</div><div class="item">Trash</div></div>' +
+          '<div class="bar"><span>~</span><span>/</span><b>Projects</b></div><div class="grid">';
+  GRID.forEach(function (g, i) {
+    var icon = g[2] ? folder(g[0], 64) : datapad(g[0], 64);
+    h += '<div class="it' + (i === 6 ? ' sel' : i === 9 ? ' hover' : '') + '">' + icon + '<span>' + g[1] + '</span></div>';
+  });
+  document.getElementById("win").innerHTML = h + '</div>';
+
+  var SIZES_TXT = ["4 items", "6 items", "12 items", "2.1 KB", "840 B", "14.2 MB", "3.4 MB", "28.9 MB", "212 MB", "1.2 GB", "48 KB", "19 KB", "2.2 MB", "6.1 MB", "96 KB", "1.4 GB", "12 KB", "512 KB"];
+  document.getElementById("list").innerHTML = GRID.map(function (g, i) {
+    var icon = g[2] ? folder(null, 22) : datapad(g[0], 22);
+    return '<div class="lr">' + icon + '<span>' + g[1] + '</span><em>' + SIZES_TXT[i] + '</em></div>';
+  }).join("");
+})();
+</script>
+</body>
+</html>

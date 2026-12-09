@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imperial Folders</title>
+<style>
+  /* Second round of TK421-Folders (round one: index.html). The folder is an Imperial cargo crate drawn in true
+     isometric 3D (Isoflow greys, same as assets/iso/): a slab with a raised tab, a recessed hatch, status lights on the
+     left face and vents on the right. The folder type is a Star Wars symbol that only hints at it.
+     Two ways to show the symbol: ENGRAVED in the hatch, or as a HOLOGRAM projected above it.
+     Every icon is generated on a 64 px grid by the script below; no hue anywhere. */
+  :root {
+    --ink: #000000; --hair: rgba(255, 255, 255, 0.09); --surface: #0C0B0D; --raise: #1A1A21;
+    --text: #E8E6E3; --muted: #8E8B88; --dim: #5E5C5A; --steel: #B9B6B2;
+    --ui: "Geist", ui-sans-serif, system-ui, sans-serif; --display: "Orbitron", "Geist", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: #0e0e11; }
+  body { margin: 0; color: var(--text); font: 13px/1.45 var(--ui); }
+  ::selection { background: var(--steel); color: #000; }
+  .page { max-width: 1180px; margin: 0 auto; padding: 32px 16px 64px; display: flex; flex-direction: column; gap: 40px; }
+  h1 { margin: 0; font: 600 15px var(--display); letter-spacing: 0.22em; }
+  header p { margin: 6px 0 0; color: var(--muted); max-width: 76ch; }
+  h2 { margin: 0 0 14px; font: 600 11px var(--display); letter-spacing: 0.24em; color: var(--muted); }
+  .note { color: var(--muted); max-width: 80ch; margin: 0 0 14px; }
+  code { font-family: "Monaspace Neon", ui-monospace, monospace; font-size: 11.5px; color: var(--steel); }
+
+  .seg { display: inline-flex; gap: 2px; padding: 3px; background: var(--ink); border: 1px solid var(--hair); border-radius: 15px; }
+  .seg button { all: unset; cursor: pointer; padding: 5px 12px; border-radius: 12px; font: 600 10.5px var(--display); letter-spacing: 0.14em; color: var(--muted); transition: background 140ms, color 140ms; }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-pressed="true"] { background: var(--raise); color: var(--text); }
+  .seg button:focus-visible { outline: 1px solid var(--steel); outline-offset: 2px; }
+
+  .sheet { background: var(--surface); border: 1px solid #1f1f25; border-radius: 10px; overflow-x: auto; }
+  .row { display: grid; grid-template-columns: 140px repeat(9, minmax(96px, 1fr)); align-items: center; border-top: 1px solid #1a1a1f; }
+  .row:first-child { border-top: 0; }
+  .row.head > div { padding: 12px 6px 10px; text-align: center; }
+  .row.head b { display: block; font: 600 10px var(--display); letter-spacing: 0.14em; color: var(--muted); }
+  .row.head span { display: block; margin-top: 3px; font-size: 11px; color: var(--dim); }
+  .row .lab { padding: 14px 16px; }
+  .row .lab b { display: block; font: 600 11px var(--display); letter-spacing: 0.18em; }
+  .row .lab span { display: block; margin-top: 4px; color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+  .row .cellx { display: flex; justify-content: center; padding: 16px 4px; }
+  svg.ic { display: block; flex: none; overflow: visible; }
+
+  .hero { display: flex; gap: 8px; flex-wrap: wrap; }
+  .hcard { flex: 1 1 260px; background: var(--surface); border: 1px solid #1f1f25; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .hcard b { font: 600 10.5px var(--display); letter-spacing: 0.18em; color: var(--muted); align-self: flex-start; }
+
+  .ramp { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 8px; }
+  .rcard { background: var(--surface); border: 1px solid #1f1f25; border-radius: 10px; padding: 12px 14px 14px; }
+  .rcard h3 { margin: 0 0 12px; font: 600 10.5px var(--display); letter-spacing: 0.18em; color: var(--muted); }
+  .rr { display: flex; align-items: flex-end; gap: 16px; }
+  .rr + .rr { margin-top: 14px; }
+  .rr small { color: var(--dim); font-size: 10px; display: block; text-align: center; margin-top: 4px; }
+
+  .stage { display: flex; flex-direction: column; gap: 12px; }
+  .win { display: grid; grid-template-columns: 196px 1fr; grid-template-rows: 40px 1fr; height: 400px; background: var(--surface); border: 1px solid var(--hair); border-radius: 12px; overflow: hidden; }
+  .win .side { grid-row: 1 / 3; background: #000; padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid #14141a; }
+  .win .side .sec { font: 600 9.5px var(--display); letter-spacing: 0.2em; color: var(--dim); padding: 6px 10px 8px; }
+  .win .item { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; color: #B5BAC3; }
+  .win .item.on { background: var(--raise); color: var(--text); }
+  .win .bar { background: #050505; border-bottom: 1px solid #14141a; display: flex; align-items: center; padding: 0 16px; gap: 8px; color: var(--muted); font-size: 12px; }
+  .win .bar b { color: var(--text); font-weight: 500; }
+  .win .grid { padding: 20px; display: grid; grid-template-columns: repeat(auto-fill, 112px); grid-auto-rows: 118px; gap: 6px; align-content: start; }
+  .win .it { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 4px 6px; border-radius: 8px; border: 1px solid transparent; font-size: 12px; text-align: center; }
+  .win .it.hover { background: #0D0D10; }
+  .win .it.sel { background: rgba(185, 182, 178, 0.14); border-color: rgba(185, 182, 178, 0.5); }
+
+  .legend { color: var(--muted); font-size: 12px; max-width: 92ch; padding-left: 18px; }
+  .legend li { margin: 5px 0; }
+  .legend b { color: var(--text); font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <h1>IMPERIAL FOLDERS</h1>
+    <p>Round two of <code>TK421-Folders</code>: every folder is an Imperial cargo crate in isometric 3D, and the folder
+       type is a Star Wars symbol that only hints at what is inside. Two ways to carry the symbol: engraved in the
+       hatch, or projected above it as a hologram.</p>
+  </header>
+
+  <section>
+    <h2>SIDE BY SIDE, 64 PX</h2>
+    <div class="sheet" id="sheet"></div>
+  </section>
+
+  <section>
+    <h2>UP CLOSE, 160 PX</h2>
+    <div class="hero" id="hero"></div>
+  </section>
+
+  <section>
+    <h2>SIZES</h2>
+    <p class="note">HyprFM draws 16 px in the sidebar, 24 and 32 px in lists, 48 to 96 px in the grid.</p>
+    <div class="ramp" id="ramp"></div>
+  </section>
+
+  <section class="stage">
+    <h2>IN HYPRFM</h2>
+    <div class="seg" id="seg" role="group" aria-label="Symbol"></div>
+    <div class="win" id="win"></div>
+  </section>
+
+  <section>
+    <h2>NOTES</h2>
+    <ul class="legend">
+      <li><b>Symbols:</b> Home is the Death Star (the base), Desktop a TIE cockpit window (where you work), Documents a
+          data card (the plans), Downloads the jump out of hyperspace, Pictures the binary sunset, Music a holo
+          spectrum (the island's bars), Videos Leia's hologram. Plain folders carry only the hatch.</li>
+      <li><b>Engraved</b> keeps the crate compact and reads as one object; the symbol is foreshortened, so it fades
+          below 32 px.</li>
+      <li><b>Hologram</b> is the more Star Wars of the two and the symbol is never foreshortened, but the crate is
+          smaller to leave room above it and at 16 px the projection becomes a smudge. A real theme can ship a simpler
+          drawing for 16 and 24 px (icon themes allow one SVG per size).</li>
+      <li>Open folder: the hatch lifts off and the crate glows inside.</li>
+    </ul>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  var TYPES = ["folder", "open", "home", "desktop", "documents", "downloads", "pictures", "music", "videos"];
+  var NAMES = { folder: "folder", open: "folder-open", home: "user-home", desktop: "user-desktop", documents: "documents",
+                downloads: "download", pictures: "pictures", music: "music", videos: "videos" };
+  var MEANS = { folder: "crate", open: "hatch lifted", home: "Death Star", desktop: "TIE cockpit", documents: "data card",
+                downloads: "hyperspace", pictures: "binary sunset", music: "holo spectrum", videos: "hologram" };
+
+  /* Isoflow greys */
+  var TOP = "#acacaf", LEFT = "#727275", RIGHT = "#555558", LID = "#cccccf", HATCH = "#959598", LIGHT = "#f4f2ef";
+
+  function makeP(k, oy) {
+    return function (x, y, z) { return [32 + (x - y) * 0.866 * k, oy + (x + y) * 0.5 * k - z * k]; };
+  }
+  function pts(a) { return a.map(function (p) { return p[0].toFixed(2) + "," + p[1].toFixed(2); }).join(" "); }
+  function poly(a, fill, extra) { return '<polygon points="' + pts(a) + '" fill="' + fill + '"' + (extra || "") + '/>'; }
+  function line(a, stroke, w, extra) { return '<polyline points="' + pts(a) + '" fill="none" stroke="' + stroke + '" stroke-width="' + w + '"' + (extra || "") + '/>'; }
+  function box(P, x0, x1, y0, y1, z0, z1, top, left, right) {
+    return poly([P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0)], left) +
+           poly([P(x1, y0, z1), P(x1, y1, z1), P(x1, y1, z0), P(x1, y0, z0)], right) +
+           poly([P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)], top);
+  }
+
+  /* Symbols in a +-10 box. E = the mark, C = cut-outs (the surface under the mark), L = a lit detail. */
+  function symbol(type, E, C, L) {
+    switch (type) {
+      case "home": /* Death Star */
+        return '<circle r="9.5" fill="' + E + '"/><path d="M-9.5 1H9.5" stroke="' + C + '" stroke-width="1.5"/>' +
+               '<circle cx="-3.6" cy="-4" r="2.8" fill="' + C + '"/><circle cx="-3.6" cy="-4" r="1" fill="' + L + '"/>';
+      case "desktop": /* TIE fighter cockpit window */
+        var s = '<circle r="9.5" fill="' + E + '"/>';
+        for (var i = 0; i < 8; i++) {
+          var a = i * Math.PI / 4, c = Math.cos(a), n = Math.sin(a);
+          s += '<path d="M' + (3.4 * c).toFixed(2) + ' ' + (3.4 * n).toFixed(2) + 'L' + (9.5 * c).toFixed(2) + ' ' + (9.5 * n).toFixed(2) + '" stroke="' + C + '" stroke-width="1.3"/>';
+        }
+        return s + '<circle r="3.4" fill="' + C + '"/><circle r="1.6" fill="' + L + '"/>';
+      case "documents": /* data card */
+        return '<path d="M-6.5-9.5H3L7.5-5V9.5H-6.5Z" fill="' + E + '"/>' +
+               '<path d="M-3.5-2H4.5M-3.5 2H4.5M-3.5 6H1" stroke="' + C + '" stroke-width="1.6"/>' +
+               '<rect x="-4" y="-7.5" width="4" height="2.4" fill="' + L + '"/>';
+      case "downloads": /* dropping out of hyperspace */
+        return '<path d="M-7-10V-3M-2.5-10V-0.5M2.5-10V-0.5M7-10V-3" stroke="' + E + '" stroke-width="1.8"/>' +
+               '<path d="M-9 1.5L0 9L9 1.5" fill="none" stroke="' + E + '" stroke-width="3.2" stroke-linejoin="miter"/>' +
+               '<circle cy="9" r="1.4" fill="' + L + '"/>';
+      case "pictures": /* binary sunset */
+        return '<circle cx="-3.5" cy="-2" r="4.4" fill="' + E + '"/><circle cx="5" cy="-0.5" r="2.8" fill="' + E + '"/>' +
+               '<path d="M-10 9.5V4.5Q-5 1.5 0 4.5Q5 7 10 3.5V9.5Z" fill="' + E + '"/>' +
+               '<path d="M-10 4.2Q-5 1.2 0 4.2Q5 6.7 10 3.2" fill="none" stroke="' + C + '" stroke-width="1.2"/>';
+      case "music": /* holo spectrum */
+        var h = [6, 13, 19, 11, 5], r = "";
+        for (var j = 0; j < 5; j++) r += '<rect x="' + (-9.5 + j * 4) + '" y="' + (-h[j] / 2) + '" width="2.8" height="' + h[j] + '" fill="' + E + '"/>';
+        return r + '<rect x="-1.5" y="-1" width="2.8" height="2" fill="' + L + '"/>';
+      case "videos": /* Leia's hologram */
+        return '<path d="M-2 8L-8-9.5H8L2 8Z" fill="' + E + '" opacity="0.4"/>' +
+               '<circle cy="-5" r="2.3" fill="' + E + '"/><path d="M-3-2H3L4.2 5H-4.2Z" fill="' + E + '"/>' +
+               '<rect x="-6" y="7.5" width="12" height="2.5" fill="' + E + '"/><rect x="-1" y="7.5" width="2" height="1.2" fill="' + L + '"/>';
+    }
+    return "";
+  }
+
+  /* The crate. X and Y 36, Z 12 world units; the tab sits on the back-left edge. */
+  function crate(P, type) {
+    var X = 36, Y = 36, Z = 12, s = "";
+    s += box(P, 0, X, 0, Y, 0, Z, TOP, LEFT, RIGHT);
+    s += poly([P(0, Y, 2.6), P(X, Y, 2.6), P(X, Y, 0), P(0, Y, 0)], "#606063");
+    s += poly([P(X, 0, 2.6), P(X, Y, 2.6), P(X, Y, 0), P(X, 0, 0)], "#454548");
+    for (var i = 0; i < 3; i++) { var x = 23 + i * 3.8; s += poly([P(x, Y, 8), P(x + 2.2, Y, 8), P(x + 2.2, Y, 5.8), P(x, Y, 5.8)], LIGHT); }
+    for (var v = 0; v < 4; v++) { var y = 6 + v * 3.4; s += line([P(X, y, 9.2), P(X, y, 4.4)], "#3c3c3f", 1); }
+    s += line([P(0, Y, Z), P(X, Y, Z), P(X, 0, Z)], "#e4e4e6", 0.9, ' stroke-opacity="0.55"');
+    if (type === "open") {
+      s += poly([P(8, 8, Z), P(32, 8, Z), P(32, 32, Z), P(8, 32, Z)], "#29292c");
+      s += poly([P(11, 11, Z), P(29, 11, Z), P(29, 29, Z), P(11, 29, Z)], LIGHT, ' opacity="0.2"');
+      s += poly([P(15, 15, Z), P(25, 15, Z), P(25, 25, Z), P(15, 25, Z)], LIGHT, ' opacity="0.25"');
+    } else {
+      s += poly([P(8, 8, Z), P(32, 8, Z), P(32, 32, Z), P(8, 32, Z)], HATCH);
+      s += poly([P(8, 8, Z), P(32, 8, Z), P(32, 9.8, Z), P(9.8, 9.8, Z), P(9.8, 32, Z), P(8, 32, Z)], "#6a6a6d");
+      s += line([P(8, 32, Z), P(32, 32, Z), P(32, 8, Z)], "#d6d6d8", 0.7);
+    }
+    s += box(P, 0, 5, 3, 19, Z, Z + 4, LID, "#8d8d90", "#7a7a7d");
+    if (type === "open") s += box(P, 14, 36, 4, 26, Z + 7, Z + 9, "#b4b4b7", "#7a7a7d", "#5f5f62");
+    return s;
+  }
+  function wrap(inner, size) {
+    return '<svg class="ic" xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 64 64">' + inner + '</svg>';
+  }
+
+  /* ENGRAVED: the symbol lies in the hatch. */
+  function engraved(type, size) {
+    var k = 0.86, P = makeP(k, 28), s = crate(P, type);
+    if (type !== "folder" && type !== "open") {
+      var c = P(20, 20, 12), sc = 1.05;
+      s += '<g transform="matrix(' + [sc * 0.866 * k, sc * 0.5 * k, -sc * 0.866 * k, sc * 0.5 * k, c[0], c[1]].map(function (n) { return n.toFixed(3); }).join(" ") + ')">' +
+           symbol(type, "#2c2c2f", HATCH, LIGHT) + '</g>';
+    }
+    return wrap(s, size);
+  }
+
+  /* HOLOGRAM: a smaller crate projects the symbol upright above the hatch. */
+  function hologram(type, size) {
+    var k = 0.68, P = makeP(k, 38), s = crate(P, type);
+    if (type !== "folder" && type !== "open") {
+      var c = P(20, 20, 12), bl = (c[0] - 1.6).toFixed(2), br = (c[0] + 1.6).toFixed(2), by = c[1].toFixed(2);
+      s += '<polygon points="' + bl + ',' + by + ' ' + br + ',' + by + ' 42,27 22,27" fill="' + LIGHT + '" opacity="0.07"/>';
+      s += '<path d="M' + bl + ' ' + by + 'L22 27M' + br + ' ' + by + 'L42 27" stroke="' + LIGHT + '" stroke-opacity="0.5" stroke-width="0.6"/>';
+      s += '<ellipse cx="' + c[0] + '" cy="' + c[1] + '" rx="3.2" ry="1.6" fill="' + LIGHT + '"/>';
+      s += '<g transform="translate(32 16)" opacity="0.92">' + symbol(type, "#e4e4e8", "rgba(12,11,13,0.85)", "#ffffff") +
+           '<path d="M-11-6.5H11M-11-2.5H11M-11 1.5H11M-11 5.5H11" stroke="#0c0b0d" stroke-opacity="0.45" stroke-width="0.7"/></g>';
+    }
+    return wrap(s, size);
+  }
+
+  var STYLES = [
+    { id: "E", name: "ENGRAVED", sub: "Symbol cut into the hatch. Compact, one object.", fn: engraved },
+    { id: "H", name: "HOLOGRAM", sub: "Symbol projected above the hatch. More Star Wars.", fn: hologram }
+  ];
+
+  /* Side by side */
+  var html = '<div class="row head"><div></div>';
+  TYPES.forEach(function (t) { html += '<div><b>' + NAMES[t].toUpperCase() + '</b><span>' + MEANS[t] + '</span></div>'; });
+  html += '</div>';
+  STYLES.forEach(function (st) {
+    html += '<div class="row"><div class="lab"><b>' + st.name + '</b><span>' + st.sub + '</span></div>';
+    TYPES.forEach(function (t) { html += '<div class="cellx">' + st.fn(t, 64) + '</div>'; });
+    html += '</div>';
+  });
+  document.getElementById("sheet").innerHTML = html;
+
+  /* Up close */
+  document.getElementById("hero").innerHTML = [["E", "home"], ["H", "home"], ["E", "pictures"], ["H", "videos"]].map(function (p) {
+    var st = STYLES.filter(function (s) { return s.id === p[0]; })[0];
+    return '<div class="hcard"><b>' + st.name + ' · ' + MEANS[p[1]].toUpperCase() + '</b>' + st.fn(p[1], 160) + '</div>';
+  }).join("");
+
+  /* Sizes */
+  var SIZES = [16, 24, 32, 48, 64, 96];
+  document.getElementById("ramp").innerHTML = STYLES.map(function (st) {
+    return '<div class="rcard"><h3>' + st.name + '</h3>' + ["folder", "home", "music"].map(function (t) {
+      return '<div class="rr">' + SIZES.map(function (z) { return '<div>' + st.fn(t, z) + '<small>' + z + '</small></div>'; }).join("") + '</div>';
+    }).join("") + '</div>';
+  }).join("");
+
+  /* Mock window */
+  var segEl = document.getElementById("seg"), winEl = document.getElementById("win"), cur = "E";
+  function renderWin() {
+    var st = STYLES.filter(function (s) { return s.id === cur; })[0];
+    var side = [["home", "Home"], ["desktop", "Desktop"], ["documents", "Documents"], ["downloads", "Downloads"],
+                ["pictures", "Pictures"], ["music", "Music"], ["videos", "Videos"]];
+    var grid = [["folder", "Development"], ["documents", "Documents"], ["downloads", "Downloads"], ["pictures", "Pictures"],
+                ["music", "Music"], ["videos", "Videos"], ["folder", "Projects"], ["open", "Wallpapers"]];
+    var h = '<div class="side"><div class="sec">PLACES</div>';
+    side.forEach(function (p, i) { h += '<div class="item' + (i === 0 ? ' on' : '') + '">' + st.fn(p[0], 16) + '<span>' + p[1] + '</span></div>'; });
+    h += '</div><div class="bar"><span>~</span></div><div class="grid">';
+    grid.forEach(function (g, i) {
+      h += '<div class="it' + (i === 1 ? ' sel' : i === 4 ? ' hover' : '') + '">' + st.fn(g[0], 64) + '<span>' + g[1] + '</span></div>';
+    });
+    winEl.innerHTML = h + '</div>';
+  }
+  segEl.innerHTML = STYLES.map(function (s) { return '<button type="button" data-id="' + s.id + '" aria-pressed="' + (s.id === cur) + '">' + s.name + '</button>'; }).join("");
+  segEl.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    cur = b.getAttribute("data-id");
+    Array.prototype.forEach.call(segEl.children, function (c) { c.setAttribute("aria-pressed", c === b ? "true" : "false"); });
+    renderWin();
+  });
+  renderWin();
+})();
+</script>
+</body>
+</html>

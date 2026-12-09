@@ -1,5 +1,7 @@
 import QtQuick
 
+import "../theme"
+
 import "../services"
 import "logic.js" as Logic
 
@@ -14,9 +16,9 @@ Item {
     property int selected: 0
     property int count: 1
     property bool revealed: false            // false while the door is shut; true: the plates fade in from the centre outwards
-    property color steel: "#B9B6B2"
-    property color steelText: "#F2F0ED"
-    property color edge: "#3F3E44"
+    property color steel: Theme.imperial.steel
+    property color steelText: Theme.imperial.bright
+    property color edge: Theme.imperial.border
 
     readonly property int off: Logic.offset(index, selected, count)
     readonly property var place: Logic.slot(off)

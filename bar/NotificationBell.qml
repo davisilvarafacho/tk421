@@ -80,7 +80,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         name: Notifications.dnd ? "notifications_paused" : "notifications"
         size: Theme.iconSize.bar
-        color: bell.lit ? bell.c.text : "#B5BAC3"
+        color: bell.lit ? bell.c.text : Theme.imperial.icon
 
         Behavior on color {
             ColorAnimation { duration: 140 }

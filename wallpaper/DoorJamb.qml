@@ -1,5 +1,7 @@
 import QtQuick
 
+import "../theme"
+
 // The jamb the leaves retract into: it keeps the door readable as a door once it is open.
 Item {
     id: jamb
@@ -15,14 +17,14 @@ Item {
     Grooves {
         anchors.fill: parent
         u: jamb.u
-        color: "#121216"
+        color: Theme.tone("#121216")
     }
 
     Rectangle {
         x: jamb.side < 0 ? parent.width - 1 : 0
         width: 1
         height: parent.height
-        color: "#2A2A31"
+        color: Theme.tone("#2A2A31")
     }
 
     // Status lamp: lit once the door is open.
@@ -31,7 +33,7 @@ Item {
         y: 16 * jamb.u
         width: 14 * jamb.u
         height: 3 * jamb.u
-        color: jamb.open ? "#F2F0ED" : "#2A2A31"
+        color: jamb.open ? Theme.imperial.bright : Theme.tone("#2A2A31")
 
         Behavior on color {
             SequentialAnimation {

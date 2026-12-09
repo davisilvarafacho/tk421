@@ -38,6 +38,14 @@ Item {
         entries.slice().forEach(e => Notifications.dismiss(e))
     }
 
+    // A click on the conversation: the app's default action on its newest message (Telegram opens that chat), then the
+    // whole conversation is done. Without a default action a click does nothing.
+    function openConversation() {
+        const all = entries.slice()
+        if (Notifications.invokeDefault(head))
+            all.forEach(e => Notifications.dismiss(e))
+    }
+
     Item {
         id: sectionRow
 
@@ -102,6 +110,11 @@ Item {
             drag.maximumX: card.width
             drag.threshold: 6
             onReleased: card.x > 90 ? away.start() : back.start()
+
+            // A tap, not a drag: the tap handler gives up once the pointer moves past the threshold.
+            TapHandler {
+                onTapped: row.openConversation()
+            }
         }
 
         AppTile {

@@ -1,0 +1,133 @@
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index b926b59..18db68d 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -106,6 +106,7 @@ list(APPEND hyprfm_qml_module_args
+         qml/components/StatusBar.qml
+         qml/components/OperationsBar.qml
+         qml/components/Sidebar.qml
++        qml/components/ThemedIcon.qml
+         qml/components/Breadcrumb.qml
+         qml/components/Toolbar.qml
+         qml/components/HoverRect.qml
+diff --git a/src/qml/components/Sidebar.qml b/src/qml/components/Sidebar.qml
+index 7b9b0c3..375c7b8 100644
+--- a/src/qml/components/Sidebar.qml
++++ b/src/qml/components/Sidebar.qml
+@@ -36,18 +36,18 @@ Rectangle {
+     color: Theme.mantle
+     clip: false
+ 
+-    Component { id: iconHome; IconHome { size: 18; color: Theme.subtext } }
+-    Component { id: iconClock; IconClock { size: 18; color: Theme.subtext } }
+-    Component { id: iconTrash; IconTrash { size: 18; color: Theme.subtext } }
+-    Component { id: iconImage; IconImage { size: 18; color: Theme.subtext } }
+-    Component { id: iconDownload; IconDownload { size: 18; color: Theme.subtext } }
+-    Component { id: iconGlobe; IconGlobe { size: 18; color: Theme.subtext } }
+-    Component { id: iconHardDrive; IconHardDrive { size: 18; color: Theme.subtext } }
+-    Component { id: iconHardDriveOff; IconHardDriveOff { size: 18; color: Theme.muted } }
+-    Component { id: iconUsb; IconUsb { size: 18; color: Theme.subtext } }
+-    Component { id: iconUsbOff; IconUsb { size: 18; color: Theme.muted } }
+-    Component { id: iconFolder; IconFolder { size: 18; color: Theme.subtext } }
+-    Component { id: iconSplit; IconSquareSplitHorizontal { size: 18; color: Theme.subtext } }
++    Component { id: iconHome; ThemedIcon { name: "go-home"; color: Theme.subtext; fallback: Component { IconHome {} } } }
++    Component { id: iconClock; ThemedIcon { name: "document-open-recent"; color: Theme.subtext; fallback: Component { IconClock {} } } }
++    Component { id: iconTrash; ThemedIcon { name: "user-trash"; color: Theme.subtext; fallback: Component { IconTrash {} } } }
++    Component { id: iconImage; ThemedIcon { name: "folder-pictures"; color: Theme.subtext; fallback: Component { IconImage {} } } }
++    Component { id: iconDownload; ThemedIcon { name: "folder-download"; color: Theme.subtext; fallback: Component { IconDownload {} } } }
++    Component { id: iconGlobe; ThemedIcon { name: "network-workgroup"; color: Theme.subtext; fallback: Component { IconGlobe {} } } }
++    Component { id: iconHardDrive; ThemedIcon { name: "drive-harddisk"; color: Theme.subtext; fallback: Component { IconHardDrive {} } } }
++    Component { id: iconHardDriveOff; ThemedIcon { name: "drive-harddisk"; color: Theme.muted; fallback: Component { IconHardDriveOff {} } } }
++    Component { id: iconUsb; ThemedIcon { name: "drive-removable-media"; color: Theme.subtext; fallback: Component { IconUsb {} } } }
++    Component { id: iconUsbOff; ThemedIcon { name: "drive-removable-media"; color: Theme.muted; fallback: Component { IconUsb {} } } }
++    Component { id: iconFolder; ThemedIcon { name: "folder"; color: Theme.subtext; fallback: Component { IconFolder {} } } }
++    Component { id: iconSplit; ThemedIcon { name: "view-dual"; color: Theme.subtext; fallback: Component { IconSquareSplitHorizontal {} } } }
+ 
+     // Inverse rounded corner — top right
+     Shape {
+@@ -109,7 +109,7 @@ Rectangle {
+                 tooltip: "Hide sidebar"
+                 shortcut: "toggle_sidebar"
+                 onClicked: root.collapseClicked()
+-                IconPanelLeft { anchors.centerIn: parent; size: 16; color: Theme.subtext }
++                ThemedIcon { anchors.centerIn: parent; name: "sidebar-show"; size: 16; color: Theme.subtext; fallback: Component { IconPanelLeft {} } }
+             }
+         }
+ 
+@@ -279,13 +279,15 @@ Rectangle {
+                     y = 2
+                 }
+ 
+-                IconSquareSplitHorizontal {
++                ThemedIcon {
+                     anchors.left: parent.left
+                     anchors.leftMargin: Theme.spacing
+                     anchors.verticalCenter: parent.verticalCenter
++                    name: "view-dual"
+                     size: 18
+                     rotation: root.activeSplitHorizontal ? 90 : 0
+                     color: Theme.accent
++                    fallback: Component { IconSquareSplitHorizontal {} }
+                 }
+ 
+                 Column {
+@@ -323,7 +325,7 @@ Rectangle {
+                     Accessible.role: Accessible.Button
+                     Accessible.name: "Save active split to bookmarks"
+                     onClicked: root.saveActiveSplitRequested(-1)
+-                    IconBookmark { anchors.centerIn: parent; size: 16; color: Theme.accent }
++                    ThemedIcon { anchors.centerIn: parent; name: "user-bookmarks"; size: 16; color: Theme.accent; fallback: Component { IconBookmark {} } }
+                 }
+             }
+         }
+diff --git a/src/qml/components/ThemedIcon.qml b/src/qml/components/ThemedIcon.qml
+new file mode 100644
+index 0000000..156bbcc
+--- /dev/null
++++ b/src/qml/components/ThemedIcon.qml
+@@ -0,0 +1,45 @@
++import QtQuick
++
++// A UI icon taken from the icon theme as "<name>-symbolic" (tinted by the icon provider), with the built-in
++// drawing as the fallback. The provider only looks for symbolic icons in the primary theme and answers a missing
++// one with a 1x1 transparent image, so the fallback shows for every theme that does not ship the icon.
++Item {
++    id: root
++
++    property string name
++    property real size: 18
++    property color color: Theme.subtext
++    property Component fallback
++
++    readonly property bool themed: name !== "" && image.status === Image.Ready && image.implicitWidth > 1
++
++    implicitWidth: size
++    implicitHeight: size
++    width: size
++    height: size
++
++    Image {
++        id: image
++        anchors.fill: parent
++        visible: root.themed
++        asynchronous: false
++        smooth: true
++        mipmap: true
++        fillMode: Image.PreserveAspectFit
++        sourceSize: Qt.size(Math.ceil(root.size * 2), Math.ceil(root.size * 2))
++        // color last: QML keeps the "#" as the URL fragment and the provider reads it back from the id.
++        source: root.name === "" ? ""
++            : "image://icon/" + root.name + "-symbolic?theme=" + config.iconTheme
++              + "&r=" + config.iconRevision + "&color=" + root.color
++    }
++
++    Loader {
++        anchors.centerIn: parent
++        active: !root.themed && root.fallback !== null
++        sourceComponent: root.fallback
++        onLoaded: {
++            item.size = Qt.binding(() => root.size)
++            item.color = Qt.binding(() => root.color)
++        }
++    }
++}

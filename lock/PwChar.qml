@@ -35,7 +35,7 @@ Item {
 
         ShapePath {
             strokeWidth: -1
-            fillColor: "#F2F0ED"
+            fillColor: Theme.imperial.bright
 
             PathSvg { path: Logic.shape(ch.settled ? "Circle" : ch.shapeName, ch.s, ch.s) }
         }

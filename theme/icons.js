@@ -9,7 +9,7 @@ var DEFAULT = { weight: 300, fill: 0, scale: 1, slash: false }
 
 var PLAIN = [
     "volume_up", "volume_off", "mic", "bluetooth", "notifications", "notifications_paused",
-    "keyboard", "lock", "lock_open", "bedtime", "logout", "restart_alt", "arrow_forward",
+    "light_mode", "dark_mode", "keyboard", "lock", "lock_open", "bedtime", "logout", "restart_alt", "arrow_forward",
     "refresh", "calendar_today", "music_note", "chevron_left", "chevron_right", "expand_more",
     "check", "close", "headphones", "videocam", "tv", "speaker", "mouse", "smartphone",
     "sports_esports", "content_paste", "content_copy", "delete", "link", "code",

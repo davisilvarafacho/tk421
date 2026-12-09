@@ -90,7 +90,7 @@ PanelWindow {
             topMargin: 4     // same top edge and height as the resources capsule
         }
 
-        implicitWidth: workspaceIndicator.implicitWidth + 32
+        implicitWidth: workspaceIndicator.implicitWidth + 12     // 6 px + the cell's own 10 px = 16 px to the first glyph
 
         WorkspaceIndicator {
             id: workspaceIndicator

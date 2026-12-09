@@ -1,5 +1,7 @@
 import QtQuick
 
+import "../theme"
+
 // One leaf of the blast door. It slides out of the bay and is hidden by its jamb; the opening is slow to start and slow to stop.
 Item {
     id: leaf
@@ -31,7 +33,7 @@ Item {
     Grooves {
         anchors.fill: parent
         u: leaf.u
-        color: "#18181d"
+        color: Theme.tone("#18181d")
     }
 
     // Sunken panel.
@@ -42,7 +44,7 @@ Item {
         height: parent.height - 80 * leaf.u
         color: "transparent"
         border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.06)
+        border.color: Qt.alpha(Theme.imperial.foreground, 0.06)
     }
 
     // Seam strip at the edge that meets the other leaf, heavier than the grooves.
@@ -51,13 +53,13 @@ Item {
         width: 16 * leaf.u
         height: parent.height
         border.width: 1
-        border.color: "black"
+        border.color: Theme.imperial.ink
         gradient: Gradient {
             orientation: Gradient.Horizontal
 
-            GradientStop { position: 0; color: "#0b0b0d" }
-            GradientStop { position: 0.45; color: "#202026" }
-            GradientStop { position: 1; color: "#0b0b0d" }
+            GradientStop { position: 0; color: Theme.tone("#0b0b0d") }
+            GradientStop { position: 0.45; color: Theme.tone("#202026") }
+            GradientStop { position: 1; color: Theme.tone("#0b0b0d") }
         }
     }
 }

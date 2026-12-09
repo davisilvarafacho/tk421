@@ -29,7 +29,7 @@ Rectangle {
     radius: 20
     color: Theme.imperial.surface
     border.width: 1
-    border.color: has || field.activeFocus ? Qt.rgba(1, 1, 1, 0.16) : Theme.imperial.hairline
+    border.color: has || field.activeFocus ? Qt.alpha(Theme.imperial.foreground, 0.16) : Theme.imperial.hairline
 
     Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.38, 1.21, 0.22, 1, 1, 1] } }
     Behavior on border.color { ColorAnimation { duration: 200 } }
@@ -118,7 +118,7 @@ Rectangle {
 
             ShapePath {
                 strokeWidth: -1
-                fillColor: "#B9B6B2"
+                fillColor: Theme.imperial.steel
                 PathSvg { path: Logic.shape("Octagon", 18, 18) }
             }
 
@@ -157,7 +157,7 @@ Rectangle {
         Text {
             anchors.centerIn: parent
             text: root.busy ? "Verifying..." : "Enter your password"
-            color: root.busy ? "#B9B6B2" : Theme.imperial.faint
+            color: root.busy ? Theme.imperial.steel : Theme.imperial.faint
             opacity: root.has ? 0 : 1
             font.family: Theme.fontFamily
             font.pixelSize: 14
@@ -219,7 +219,7 @@ Rectangle {
 
             ShapePath {
                 strokeWidth: -1
-                fillColor: root.has ? "#F2F0ED" : Theme.imperial.surfaceAlt
+                fillColor: root.has ? Theme.imperial.bright : Theme.imperial.surfaceAlt
                 PathSvg { path: Logic.shape(root.has ? "Arrow" : "Circle", 30, 30) }
 
                 Behavior on fillColor { ColorAnimation { duration: 400 } }

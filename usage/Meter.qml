@@ -24,7 +24,7 @@ Item {
             height: parent.height
             width: parent.width * Math.max(0, Math.min(100, meter.value)) / 100
             radius: height / 2
-            color: meter.hot ? "#f2f0ed" : "#b9b6b2"
+            color: meter.hot ? Theme.imperial.bright : Theme.imperial.steel
 
             Behavior on width {
                 NumberAnimation {

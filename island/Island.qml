@@ -314,7 +314,7 @@ PanelWindow {
                 width: openArea.zone ? openArea.zone[2] : 0
                 height: openArea.zone ? openArea.zone[3] : 0
                 radius: 12
-                color: Qt.rgba(1, 1, 1, 0.05)
+                color: Qt.alpha(Theme.imperial.foreground, 0.05)
             }
         }
 
@@ -595,8 +595,8 @@ PanelWindow {
                         width: Math.round((index + 1) * gauge.step) - x - 2
                         height: 12
                         radius: 1
-                        color: !on ? "#26252A"
-                            : gauge.parent.off ? "#4A494E"
+                        color: !on ? Theme.tone("#26252A")
+                            : gauge.parent.off ? Theme.tone("#4A494E")
                             : index === gauge.parent.lit - 1 ? win.c.accent : win.c.text
 
                         Behavior on color { ColorAnimation { duration: 120 } }

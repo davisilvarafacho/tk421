@@ -96,6 +96,19 @@ function pickActions(raw) {
     return out
 }
 
+// Index into the original list of the app's default action, the one a click on the notification itself invokes
+// (Telegram opens the chat that way), or -1. It has no text and is never shown, so pickActions leaves it out.
+function defaultIndex(raw) {
+    if (!raw)
+        return -1
+
+    for (var i = 0; i < raw.length; i++) {
+        if (raw[i].identifier === "default")
+            return i
+    }
+    return -1
+}
+
 function startOfDay(ms) {
     var d = new Date(ms)
     d.setHours(0, 0, 0, 0)

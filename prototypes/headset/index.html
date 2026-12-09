@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TK-421 Headset dropdown</title>
+<!--
+  Prototype of the HEADSET dropdown (read only): a chip in the toolbar pill, beside the Claude usage chip and the keyboard
+  button, shows the battery of the Corsair HS80 RGB Wireless; clicking it grows the pill into a panel, the way the comms log
+  and the other toolbar panels do (ink, hairline on the sides and the bottom, Orbitron only for the title, Geist sentence case).
+  Data = exactly what ../hs80-headset/hs80_client.py can GET from the dongle (1b1c:0a6b, Bragi over hidraw):
+    0x0F battery (tenths of a percent)   0x10 battery state (1 charging, 2 discharging, 3 full)
+    0x8E mic muted   0xA6 mic boom   0x46 sidetone muted   0x47 sidetone level   0x8F mic level
+    0x0B power saving   0x0E auto shutoff (ms)   0x13 headset firmware   0x14 bootloader   0x15 dongle chip firmware
+  Nothing here is written to the headset: no control is clickable. The state switcher at the bottom left of the page is
+  prototype scaffolding only. The dongle did not answer the client on 2026-11-13 (headset off or protocol not validated),
+  so every value below is a mock; the offline state is what the shell shows in that case.
+  The figure uses the iso-glow technique (isometric hairlines, light only on what is live), kernel adapted from iso-glow by
+  April Zhu / iso-figure by Tolga Cohce (both MIT), same as the keyboard panel.
+  Idea of the figure: the headset stands on its cups. The one lit part is the battery strip on the headband (the real
+  headset has a green LED there); it fills like a gauge. Mic muted lights the boom tip red; boom up dims it.
+-->
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: #000; --line: rgba(255,255,255,.09);
+    --text: #e8e6e3; --muted: #8e8b88; --faint: #75737a; --chip: #1a1a21; --hover: #0d0d10; --alert: #d9808a;
+    --ease: cubic-bezier(.22,1,.36,1);
+    --ui: "Geist", ui-sans-serif, system-ui, sans-serif;
+    --display: "Orbitron", "Geist", sans-serif;
+    /* iso-glow faces, graphite */
+    --body: #111115; --deck: #16161b; --edge: #5d5c64; --detail: #2a2a31; --recess: #0a0a0d; --foam: #0b0b0e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: #050505; font: 13px/1.4 var(--ui); color: var(--text); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  svg { display: block; }
+  :focus-visible { outline: 1px solid #7d8db0; outline-offset: 2px; }
+  .ms { font-family: "Material Symbols Sharp"; font-size: 16px; line-height: 1; font-weight: normal;
+        font-variation-settings: "FILL" 0, "wght" 300, "GRAD" 0, "opsz" 24; display: inline-block; width: 1em; height: 1em; overflow: hidden; }
+  .wall { position: fixed; inset: 0; background: url("../notifications/wallpaper.jpg") center / cover no-repeat; filter: brightness(.78); }
+
+  /* ---------- the toolbar pill that becomes the panel ---------- */
+  .dock {
+    position: fixed; top: 4px; right: 30px; width: 372px; height: 30px; z-index: 2;
+    background: var(--ink); border: 1px solid var(--line); border-radius: 15px; overflow: hidden;
+    transition: height 340ms var(--ease), border-radius 340ms var(--ease);
+  }
+  .dock.open { border-radius: 15px 15px 22px 22px; height: var(--h, 560px); transition-duration: 520ms; }
+  .bar { position: absolute; top: 0; right: 0; height: 28px; padding: 0 16px; display: flex; align-items: center; gap: 4px; color: #b5bac3; }
+  .cell { height: 22px; min-width: 24px; padding: 0 4px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+          transition: background-color 140ms, color 140ms; }
+  .num { font: 500 10px/1 var(--display); letter-spacing: .4px; position: relative; top: 1px; color: var(--text); }
+  .meter { width: 26px; height: 3px; background: #2a2a30; position: relative; }
+  .meter i { position: absolute; inset: 0 auto 0 0; background: #b5bac3; transition: width 300ms var(--ease); }
+  #hsBtn:hover, #hsBtn[aria-expanded="true"] { background: var(--chip); color: var(--text); }
+  #hsBtn.off { color: #6d727b; }
+  #hsBtn.low .num { color: var(--alert); } #hsBtn.low .meter i { background: var(--alert); }
+
+  .sheet { position: absolute; top: 28px; left: 0; right: 0; padding: 14px 10px 16px; opacity: 0; transform: translateY(-6px);
+           transition: opacity 140ms, transform 340ms var(--ease); }
+  .dock.open .sheet { opacity: 1; transform: none; transition: opacity 320ms 140ms, transform 520ms 60ms var(--ease); }
+
+  .head { display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 12px; }
+  .head h1 { font: 500 11px/1 var(--display); letter-spacing: 2.2px; position: relative; top: 1px; }
+  .link { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 7px; }
+  .link i { width: 6px; height: 6px; border-radius: 50%; background: #e8e6e3; }
+  .off-state .link i { background: transparent; border: 1px solid var(--faint); }
+
+  /* the figure: no frame, it stands on the ink */
+  .fig { margin: 6px 4px 0; position: relative; }
+  #stage { width: 100%; height: auto; user-select: none; }
+  .face { fill: var(--body); stroke: var(--edge); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .face.top { fill: var(--deck); } .face.foam { fill: var(--foam); } .face.recess { fill: var(--recess); }
+  .detail { fill: none; stroke: var(--detail); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .off-state #stage { opacity: .55; filter: saturate(0); }
+
+  /* the reading */
+  .read { display: grid; grid-template-columns: 1fr auto; align-items: end; padding: 4px 12px 0; column-gap: 12px; }
+  .big { font: 500 38px/1 var(--display); letter-spacing: .5px; font-variant-numeric: tabular-nums; }
+  .big small { font-size: 15px; color: var(--muted); margin-left: 3px; letter-spacing: 0; }
+  .state { font-size: 12.5px; color: var(--muted); text-align: right; line-height: 1.35; padding-bottom: 3px; }
+  .state b { display: block; color: var(--text); font-weight: 500; font-size: 13.5px; }
+  .gauge { margin: 14px 12px 0; height: 6px; display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; }
+  .gauge i { background: #1f1f25; transition: background-color 240ms; }
+  .gauge i.on { background: var(--text); }
+  .low .gauge i.on { background: var(--alert); }
+  .low .big { color: var(--alert); }
+  .off-state .big { color: var(--faint); }
+
+  /* rows: quiet, label left, value right, no controls */
+  .sect { margin-top: 18px; }
+  .sect h2 { font-size: 11px; font-weight: 400; color: var(--faint); padding: 0 12px 4px 44px; }
+  .row { display: grid; grid-template-columns: 20px 1fr auto; column-gap: 12px; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 14px;
+         transition: background-color 120ms; }
+  .row:hover { background: var(--hover); }
+  .row .ms { color: var(--muted); }
+  .row .k { font-size: 13px; }
+  .row .v { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; display: inline-flex; align-items: center; gap: 8px; }
+  .row .v.hot { color: var(--text); }
+  .row .v.warn { color: var(--alert); }
+  .mini { width: 54px; height: 3px; background: #26262c; position: relative; }
+  .mini i { position: absolute; inset: 0 auto 0 0; background: var(--muted); }
+  .row .v code { font: 400 12px/1 ui-monospace, "Monaspace Neon", monospace; letter-spacing: .2px; }
+  .off-state .row .v { color: var(--faint); }
+  .note { margin: 14px 12px 0 44px; font-size: 11.5px; color: var(--faint); }
+
+  /* ---------- prototype scaffolding ---------- */
+  .proto { position: fixed; left: 24px; bottom: 24px; display: flex; gap: 4px; flex-wrap: wrap; max-width: 560px; z-index: 5;
+           background: rgba(0,0,0,.6); border: 1px solid var(--line); border-radius: 12px; padding: 6px; }
+  .proto span { font-size: 11px; color: var(--faint); padding: 6px 8px; }
+  .proto button { font-size: 12px; padding: 6px 10px; border-radius: 8px; color: var(--muted); }
+  .proto button:hover { background: var(--chip); color: var(--text); }
+  .proto button[aria-pressed="true"] { background: var(--chip); color: var(--text); }
+  @media (prefers-reduced-motion: reduce) { .dock, .sheet, .meter i { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wall"></div>
+
+<div class="dock open" id="dock">
+  <div class="bar">
+    <button class="cell" id="hsBtn" type="button" aria-expanded="true" aria-label="Headset">
+      <span class="ms" id="hsIcon">headphones</span><span class="num" id="chipPct">78%</span><span class="meter"><i id="chipMeter"></i></span>
+    </button>
+    <span class="cell"><span class="ms">keyboard</span></span>
+    <span class="cell"><span class="ms">lan</span></span>
+    <span class="cell"><span class="ms">bluetooth</span></span>
+    <span class="cell"><span class="ms">volume_up</span></span>
+    <span class="cell"><span class="ms">mic</span></span>
+    <span class="cell"><span class="ms">notifications</span></span>
+    <span class="cell"><span class="ms">power_settings_new</span></span>
+  </div>
+
+  <div class="sheet" id="sheet">
+    <div class="head"><h1>HS80 RGB</h1><span class="link"><i></i><span id="linkTxt">Wireless dongle</span></span></div>
+
+    <div class="fig"><svg id="stage" role="img" aria-label="Isometric drawing of the headset; the strip on the headband shows the battery"></svg></div>
+
+    <div class="read">
+      <div class="big"><span id="bigNum">78</span><small>%</small></div>
+      <div class="state"><b id="stTitle">On battery</b><span id="stSub">Not charging</span></div>
+    </div>
+    <div class="gauge" id="gauge"></div>
+
+    <div class="sect">
+      <h2>Microphone</h2>
+      <div class="row"><span class="ms">mic</span><span class="k">Microphone</span><span class="v" id="vMute">Live</span></div>
+      <div class="row"><span class="ms">vertical_align_top</span><span class="k">Boom</span><span class="v" id="vBoom">Down</span></div>
+      <div class="row"><span class="ms">tune</span><span class="k">Input level</span><span class="v"><span id="vMic">80%</span><span class="mini"><i id="bMic"></i></span></span></div>
+      <div class="row"><span class="ms">hearing</span><span class="k">Sidetone</span><span class="v"><span id="vSide">40%</span><span class="mini"><i id="bSide"></i></span></span></div>
+    </div>
+
+    <div class="sect">
+      <h2>Power</h2>
+      <div class="row"><span class="ms">eco</span><span class="k">Power saving</span><span class="v" id="vEco">On</span></div>
+      <div class="row"><span class="ms">timer</span><span class="k">Turns off after</span><span class="v" id="vOff">15 min</span></div>
+    </div>
+
+    <div class="sect">
+      <h2>Firmware</h2>
+      <div class="row"><span class="ms">headphones</span><span class="k">Headset</span><span class="v"><code id="fwH">0x00030A12</code></span></div>
+      <div class="row"><span class="ms">memory</span><span class="k">Bootloader</span><span class="v"><code id="fwB">0x00010004</code></span></div>
+      <div class="row"><span class="ms">usb</span><span class="k">Dongle</span><span class="v"><code id="fwD">0x00020B07</code></span></div>
+    </div>
+    <p class="note" id="note">Read only. Updated every 30 s while open.</p>
+  </div>
+</div>
+
+<div class="proto" role="group" aria-label="Prototype state">
+  <span>State</span>
+  <button type="button" data-s="batt" aria-pressed="true">On battery 78%</button>
+  <button type="button" data-s="charge" aria-pressed="false">Charging 34%</button>
+  <button type="button" data-s="full" aria-pressed="false">Full</button>
+  <button type="button" data-s="low" aria-pressed="false">Low 12%, muted</button>
+  <button type="button" data-s="off" aria-pressed="false">Not answering</button>
+</div>
+
+<script>
+/* ---------- iso kernel (iso-glow / iso-figure, MIT) ---------- */
+const C = Math.cos(Math.PI / 6), S = .5;
+function frame(points, margin = .04, aspect = 1.5) {
+  const d = points.map(([x, y, z]) => [(x - y) * C, (x + y) * S - z]);
+  const x0 = Math.min(...d.map(p => p[0])), x1 = Math.max(...d.map(p => p[0]));
+  const y0 = Math.min(...d.map(p => p[1])), y1 = Math.max(...d.map(p => p[1]));
+  const m = margin * Math.max(x1 - x0, y1 - y0);
+  let w = x1 - x0 + 2 * m, h = y1 - y0 + 2 * m, ox = m - x0, oy = m - y0;
+  if (w / h < aspect) { const nw = h * aspect; ox += (nw - w) / 2; w = nw; } else { const nh = w / aspect; oy += (nh - h) / 2; h = nh; }
+  const P = (x, y, z) => [(x - y) * C + ox, (x + y) * S - z + oy];
+  const D = (x, y, z) => [(x - y) * C, (x + y) * S - z];
+  const plane = (O, U, V) => { const o = P(...O), u = D(...U), v = D(...V); return `matrix(${u[0]} ${u[1]} ${v[0]} ${v[1]} ${o[0]} ${o[1]})`; };
+  const TOP = (x, y, z) => plane([x, y, z], [1, 0, 0], [0, 1, 0]);
+  const FRONT = (x, y, z) => plane([x, y, z], [1, 0, 0], [0, 0, -1]);
+  const SIDE = (x, y, z) => plane([x, y, z], [0, -1, 0], [0, 0, -1]);
+  const rect = (t, w, h, r = 0, cls = 'face', extra = '') => `<g transform="${t}"><rect class="${cls}" width="${w}" height="${h}" rx="${r}" ${extra}/></g>`;
+  const box = (x, y, z, w, d, h, cls = 'face') =>
+    rect(SIDE(x + w, y + d, z + h), d, h, 0, cls) + rect(FRONT(x, y + d, z + h), w, h, 0, cls) + rect(TOP(x, y, z + h), w, d, 0, cls + ' top');
+  return { viewBox: `0 0 ${w.toFixed(1)} ${h.toFixed(1)}`, P, TOP, FRONT, SIDE, rect, box };
+}
+
+/* ---------- the headset ---------- */
+const W = 168, CUP_D = 54, CUP_H = 62, CUP_T = 20, BAND_RX = W / 2 - 10, BAND_RZ = 70, BAND_Y = 15, BAND_D = 24;
+const K = frame([[0, 0, 0], [W, 0, 0], [0, CUP_D + 40, 0], [W, CUP_D, 0], [W / 2, BAND_Y, CUP_H + BAND_RZ + 12]], .035, 1.55);
+const { TOP, FRONT, SIDE, rect, box } = K;
+const $ = id => document.getElementById(id);
+
+const NSEG = 20;                       // battery strip = last of the band's top segments, one per 5 %
+let svg = '';
+// left cup (x 0), with its foam inside face hidden behind; then the headband; the mic boom; the right cup nearest
+svg += box(0, 0, 0, CUP_T, CUP_D, CUP_H);
+svg += `<g transform="${FRONT(0, CUP_D, CUP_H)}"><rect class="detail" x="3" y="3" width="${CUP_T - 6}" height="${CUP_H - 6}" rx="3"/></g>`;
+
+// headband: boxes along a half ellipse in the x-z plane, drawn from the far end to the near end
+const seg = [];
+for (let i = 0; i < NSEG; i++) {
+  const a0 = Math.PI - i / NSEG * Math.PI, a1 = Math.PI - (i + 1) / NSEG * Math.PI;
+  const am = (a0 + a1) / 2;
+  const cx = W / 2 + BAND_RX * Math.cos(am), cz = CUP_H - 4 + BAND_RZ * Math.sin(am);
+  const len = Math.hypot(BAND_RX * (Math.cos(a1) - Math.cos(a0)), BAND_RZ * (Math.sin(a1) - Math.sin(a0)));
+  seg.push({ i, cx, cz, len });
+}
+seg.forEach(s => {
+  const w = Math.max(10, Math.abs(s.len) * .9) , h = 9;
+  svg += box(s.cx - w / 2, BAND_Y, s.cz - h / 2, w, BAND_D, h);
+});
+// battery strip: thin lit cells on the top faces of the band
+let strip = '', stripBloom = '';
+seg.forEach(s => {
+  const w = Math.max(9, Math.abs(s.len) * .8);
+  const t = TOP(s.cx - w / 2, BAND_Y + BAND_D / 2 - 2, s.cz + 4.5);
+  strip += `<g transform="${t}"><rect class="bat" data-i="${s.i}" width="${w}" height="4" rx="1" fill="#2a2a31"/></g>`;
+  stripBloom += `<g transform="${t}"><rect class="batb" data-i="${s.i}" width="${w}" height="4" rx="1" fill="#2dff5a" opacity="0"/></g>`;
+});
+svg += `<g filter="url(#blur)">${stripBloom}</g>` + strip;
+
+// mic boom on the left cup: along y, ends in a tip
+svg += box(2, CUP_D, 8, 5, 40, 3.4);                         // arm
+svg += box(2, CUP_D + 36, 5.5, 12, 8, 6);                    // capsule
+svg += `<g transform="${TOP(2, CUP_D, 8 + 3.4)}"><rect class="detail" x="1" y="3" width="3" height="34" rx="1"/></g>`;
+svg += `<g transform="${FRONT(2, CUP_D + 44, 11.5)}"><rect id="micLed" x="1" y="0.5" width="10" height="2.4" rx="1" fill="#2a2a31"/></g>`;
+svg += `<g filter="url(#blur)" transform="${FRONT(2, CUP_D + 44, 11.5)}"><rect id="micLedB" x="1" y="0.5" width="10" height="2.4" rx="1" fill="#ff2d2d" opacity="0"/></g>`;
+
+// right cup (nearest): outer face with the recessed square and the sails mark
+svg += box(W - CUP_T, 0, 0, CUP_T, CUP_D, CUP_H);
+svg += rect(SIDE(W, CUP_D - 7, CUP_H - 8), CUP_D - 14, CUP_H - 16, 7, 'face recess');
+svg += `<g transform="${SIDE(W, CUP_D - 7, CUP_H - 8)}"><rect class="detail" x="3" y="3" width="${CUP_D - 20}" height="${CUP_H - 22}" rx="5"/>
+        <path d="M${(CUP_D - 14) / 2 - 7} ${(CUP_H - 16) / 2 + 5} l3 -11 l3 6 l3 -9 l3 14 z" fill="none" stroke="#8e8b88" stroke-width="1" vector-effect="non-scaling-stroke"/></g>`;
+// charging contact light on the right cup's top edge
+svg += `<g transform="${TOP(W - CUP_T + 4, CUP_D - 12, CUP_H)}"><rect id="chgLed" width="12" height="3" rx="1" fill="#2a2a31"/></g>`;
+
+const defs = `<defs><filter id="blur" filterUnits="userSpaceOnUse" x="-2000" y="-2000" width="6000" height="6000"><feGaussianBlur stdDeviation="3"/></filter></defs>`;
+$('stage').setAttribute('viewBox', K.viewBox);
+$('stage').innerHTML = defs + svg;
+const bat = [...document.querySelectorAll('.bat')], batb = [...document.querySelectorAll('.batb')];
+
+/* ---------- states: what the client's GETs return (raw u32 already decoded) ---------- */
+const STATES = {
+  batt:   { on: true, pct: 78, bs: 2, mute: false, boom: false, mic: 80, side: 40, sideMuted: false, eco: true, off: 15 },
+  charge: { on: true, pct: 34, bs: 1, mute: false, boom: false, mic: 80, side: 40, sideMuted: false, eco: true, off: 15 },
+  full:   { on: true, pct: 100, bs: 3, mute: false, boom: false, mic: 80, side: 0,  sideMuted: true,  eco: false, off: 30 },
+  low:    { on: true, pct: 12, bs: 2, mute: true,  boom: true,  mic: 60, side: 40, sideMuted: false, eco: true, off: 15 },
+  off:    { on: false },
+};
+let cur = 'batt', t0 = performance.now();
+
+function render() {
+  const s = STATES[cur], root = $('sheet');
+  const dock = $('dock'), btn = $('hsBtn');
+  root.classList.toggle('off-state', !s.on);
+  root.classList.toggle('low', s.on && s.pct <= 15 && s.bs === 2);
+  btn.classList.toggle('off', !s.on);
+  btn.classList.toggle('low', s.on && s.pct <= 15 && s.bs === 2);
+  $('hsIcon').textContent = s.on && s.mute ? 'headset_off' : 'headphones';
+
+  $('chipPct').textContent = s.on ? s.pct + '%' : '--';
+  $('chipMeter').style.width = (s.on ? s.pct : 0) + '%';
+  $('linkTxt').textContent = s.on ? 'Wireless dongle' : 'Not connected';
+  $('bigNum').textContent = s.on ? s.pct : '--';
+  const g = $('gauge'); if (!g.children.length) g.innerHTML = '<i></i>'.repeat(20);
+  [...g.children].forEach((e, i) => e.classList.toggle('on', s.on && i < Math.round(s.pct / 5)));
+
+  if (!s.on) {
+    $('stTitle').textContent = 'No reading';
+    $('stSub').textContent = 'Turn the headset on';
+    ['vMute', 'vBoom', 'vMic', 'vSide', 'vEco', 'vOff'].forEach(id => $(id).textContent = '--');
+    ['fwH', 'fwB'].forEach(id => $(id).textContent = '--');
+    $('bMic').style.width = $('bSide').style.width = '0';
+    $('note').textContent = 'The dongle is plugged in but the headset does not answer. Checked again every 30 s.';
+  } else {
+    $('stTitle').textContent = { 1: 'Charging', 2: 'On battery', 3: 'Fully charged' }[s.bs];
+    $('stSub').textContent = { 1: 'Cable connected', 2: s.pct <= 15 ? 'Charge soon' : 'Not charging', 3: 'Cable connected' }[s.bs];
+    $('vMute').textContent = s.mute ? 'Muted' : 'Live'; $('vMute').className = 'v' + (s.mute ? ' warn' : '');
+    $('vBoom').textContent = s.boom ? 'Up, mic off' : 'Down';
+    $('vMic').textContent = s.mic + '%'; $('bMic').style.width = s.mic + '%';
+    $('vSide').textContent = s.sideMuted ? 'Off' : s.side + '%'; $('bSide').style.width = (s.sideMuted ? 0 : s.side) + '%';
+    $('vEco').textContent = s.eco ? 'On' : 'Off';
+    $('vOff').textContent = s.off + ' min';
+    $('fwH').textContent = '0x00030A12'; $('fwB').textContent = '0x00010004';
+    $('note').textContent = 'Read only. Updated every 30 s while open.';
+  }
+  $('fwD').textContent = '0x00020B07';   // the dongle answers even when the headset is off
+  dock.style.setProperty('--h', ($('sheet').scrollHeight + 28 + 2) + 'px');
+}
+
+/* the strip: filled cells light, the first unfilled one breathes while charging */
+function frameLoop(now) {
+  const s = STATES[cur], t = (now - t0) / 1000;
+  const lit = s.on ? s.pct / 100 * NSEG : 0;
+  const low = s.on && s.pct <= 15 && s.bs === 2;
+  const colour = low ? '#ff5a4d' : '#2dff5a';
+  // strip fills from the left cup to the right: cell 0 is at the left cup
+  bat.forEach((r, i) => {
+    const on = i < Math.floor(lit) || (s.bs === 1 && i === Math.floor(lit));
+    let a = i < Math.floor(lit) ? 1 : 0;
+    if (s.bs === 1 && i === Math.floor(lit)) a = .35 + .65 * (.5 + .5 * Math.sin(t * 3));
+    r.setAttribute('fill', on ? colour : '#2a2a31'); r.setAttribute('opacity', on ? .45 + .55 * a : 1);
+    batb[i].setAttribute('fill', colour); batb[i].setAttribute('opacity', on ? a * .7 : 0);
+  });
+  const mute = s.on && s.mute;
+  $('micLed').setAttribute('fill', mute ? '#ff2d2d' : '#2a2a31');
+  $('micLedB').setAttribute('opacity', mute ? .9 : 0);
+  $('chgLed').setAttribute('fill', s.on && s.bs === 1 ? '#ffb02d' : (s.on && s.bs === 3 ? '#2dff5a' : '#2a2a31'));
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(frameLoop);
+}
+
+document.querySelectorAll('.proto button').forEach(b => b.onclick = () => {
+  cur = b.dataset.s; document.querySelectorAll('.proto button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); render();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(frameLoop);
+});
+$('hsBtn').onclick = () => { const o = $('dock').classList.toggle('open'); $('hsBtn').setAttribute('aria-expanded', String(o)); };
+addEventListener('keydown', e => { if (e.key === 'Escape') { $('dock').classList.remove('open'); $('hsBtn').setAttribute('aria-expanded', 'false'); } });
+
+render(); requestAnimationFrame(frameLoop);
+</script>
+</body>
+</html>

@@ -29,7 +29,7 @@ Item {
         anchors.centerIn: parent
         name: "power_settings_new"
         size: Theme.iconSize.bar
-        color: button.lit ? button.c.text : "#B5BAC3"
+        color: button.lit ? button.c.text : Theme.imperial.icon
 
         Behavior on color {
             ColorAnimation { duration: 140 }

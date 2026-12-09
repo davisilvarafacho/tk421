@@ -31,8 +31,8 @@ Item {
         anchors.centerIn: parent
         name: Logic.micGlyph(item.state_)
         size: Theme.iconSize.bar
-        color: item.state_ === "muted" ? item.c.dangerText : item.state_ === "missing" ? "#6D727B"
-            : area.containsMouse ? item.c.text : "#B5BAC3"
+        color: item.state_ === "muted" ? item.c.dangerText : item.state_ === "missing" ? Theme.imperial.iconDim
+            : area.containsMouse ? item.c.text : Theme.imperial.icon
         // What shows behind the glyph, for the 1 px gap of the mute slash: the hover chip, or the bar.
         gapColor: area.containsMouse ? item.c.surfaceAlt : item.c.ink
 

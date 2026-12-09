@@ -50,7 +50,7 @@ BarPill {
                 anchors.centerIn: parent
                 name: "expand_more"
                 size: Theme.iconSize.panel
-                color: chevronArea.containsMouse || Dropdown.current === "tray" ? tray.c.text : "#B5BAC3"
+                color: chevronArea.containsMouse || Dropdown.current === "tray" ? tray.c.text : Theme.imperial.icon
             }
 
             Rectangle {

@@ -1,6 +1,8 @@
 
 import QtQuick
 
+import "../theme"
+
 Rectangle {
     id: clock
 
@@ -12,16 +14,16 @@ Rectangle {
     implicitHeight: 22
     radius: 11
 
-    color: "#CC111418"
+    color: Theme.tone("#CC111418")
 
     border.width: 1
-    border.color: "#39414D"
+    border.color: Theme.tone("#39414D")
 
     Text {
         anchors.centerIn: parent
 
         text: clock.currentTime
-        color: "#E8E6E3"
+        color: Theme.imperial.text
 
         font.family: "Geist"
         font.pixelSize: 10

@@ -98,7 +98,7 @@ Item {
             width: parent.width
             height: 52
             radius: 14
-            color: Qt.rgba(1, 1, 1, 0.035)
+            color: Qt.alpha(Theme.imperial.foreground, 0.035)
         }
 
         Grid {
@@ -131,9 +131,9 @@ Item {
                         width: 34
                         height: 34
                         radius: 11
-                        color: cell.isToday ? root.c.text : dayArea.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
+                        color: cell.isToday ? root.c.text : dayArea.containsMouse ? Qt.alpha(Theme.imperial.foreground, 0.06) : "transparent"
                         border.width: cell.isSelected && !cell.isToday ? 1 : 0
-                        border.color: Qt.rgba(1, 1, 1, 0.5)
+                        border.color: Qt.alpha(Theme.imperial.foreground, 0.5)
 
                         Behavior on color { ColorAnimation { duration: 120 } }
 
@@ -141,8 +141,8 @@ Item {
                             renderType: Text.CurveRendering
                             anchors.centerIn: parent
                             text: cell.day.getDate()
-                            color: cell.isToday ? "#000000" : cell.outside ? "#4F4E54"
-                                 : cell.index % 7 === 0 || cell.index % 7 === 6 ? "#A9A7A4" : root.c.text
+                            color: cell.isToday ? Theme.imperial.ink : cell.outside ? Theme.tone("#4F4E54")
+                                 : cell.index % 7 === 0 || cell.index % 7 === 6 ? Theme.tone("#A9A7A4") : root.c.text
                             font.family: Theme.fontFamily
                             font.pixelSize: 14
                             font.weight: cell.isToday ? Font.DemiBold : Font.Normal

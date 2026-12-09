@@ -30,7 +30,7 @@ Item {
         // eth and "no network, no Wi-Fi" (dimmed by the colour below) share lan; Wi-Fi present but down is wifi_off.
         name: Net.mode === "eth" ? "lan" : Net.mode === "wifi" ? "wifi" : Net.hasWifi ? "wifi_off" : "lan"
         size: Theme.iconSize.bar
-        color: button.lit ? button.c.text : Net.connected ? "#B5BAC3" : "#6D727B"
+        color: button.lit ? button.c.text : Net.connected ? Theme.imperial.icon : Theme.imperial.iconDim
 
         Behavior on color {
             ColorAnimation { duration: 140 }

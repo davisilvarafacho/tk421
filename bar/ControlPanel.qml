@@ -1,5 +1,7 @@
 
 import QtQuick
+
+import "../theme"
 import QtQuick.Controls
 import Quickshell
 
@@ -24,9 +26,9 @@ PanelWindow {
         anchors.margins: 8
 
         radius: 12
-        color: "#E6111418"
+        color: Theme.tone("#E6111418")
         border.width: 1
-        border.color: "#39414D"
+        border.color: Theme.tone("#39414D")
 
         Column {
             anchors.fill: parent
@@ -35,7 +37,7 @@ PanelWindow {
 
             Text {
                 text: "AUDIO CONTROL"
-                color: "#858B95"
+                color: Theme.tone("#858B95")
                 font.family: "Geist"
                 font.pixelSize: 10
                 font.letterSpacing: 1.2
@@ -48,7 +50,7 @@ PanelWindow {
                 Text {
                     text: panel.muted ? "MUTED" :
                           Math.round(panel.volume * 100) + "%"
-                    color: "#E8E6E3"
+                    color: Theme.imperial.text
                     font.family: "Geist"
                     font.pixelSize: 12
                     anchors.verticalCenter: parent.verticalCenter

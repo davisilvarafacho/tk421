@@ -44,7 +44,7 @@ Tile {
 
         Rectangle {
             anchors.fill: parent
-            color: "#000000"
+            color: Theme.imperial.ink
             opacity: 0.72
         }
     }
@@ -70,7 +70,7 @@ Tile {
             textFormat: Text.PlainText
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
-            color: "#F2F0ED"
+            color: Theme.imperial.bright
             font.family: Theme.fontFamily
             font.pixelSize: 18
             font.weight: Font.DemiBold

@@ -20,10 +20,10 @@ PanelWindow {
         readonly property color border: Theme.imperial.border
         readonly property color text: Theme.imperial.text
         readonly property color muted: Theme.imperial.muted
-        readonly property color steel: "#B9B6B2"
-        readonly property color steelText: "#F2F0ED"
-        readonly property color lamp: "#2A2A31"
-        readonly property color bay: "#060608"
+        readonly property color steel: Theme.imperial.steel
+        readonly property color steelText: Theme.imperial.bright
+        readonly property color lamp: Theme.tone("#2A2A31")
+        readonly property color bay: Theme.tone("#060608")
     }
 
     readonly property real u: Math.min(1, width * 0.000734)      // 1 design px: the door is 1280 wide on a 2560 px screen
@@ -219,7 +219,7 @@ PanelWindow {
                         y: index * 7 * ribs.u
                         width: parent.width
                         height: 5 * ribs.u
-                        color: "#121216"
+                        color: Theme.tone("#121216")
                     }
                 }
 
@@ -227,7 +227,7 @@ PanelWindow {
                     y: ribs.floor ? 0 : parent.height - 1
                     width: parent.width
                     height: 1
-                    color: "#22222A"
+                    color: Theme.tone("#22222A")
                 }
             }
 
@@ -243,8 +243,8 @@ PanelWindow {
                 height: 150 * win.u
                 opacity: win.open ? 1 : 0
                 gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.rgba(0.95, 0.94, 0.93, 0.10) }
-                    GradientStop { position: 0.85; color: Qt.rgba(0.95, 0.94, 0.93, 0) }
+                    GradientStop { position: 0; color: Qt.alpha(Theme.imperial.bright, 0.10) }
+                    GradientStop { position: 0.85; color: Qt.alpha(Theme.imperial.bright, 0) }
                 }
 
                 Behavior on opacity {
@@ -262,7 +262,7 @@ PanelWindow {
                         orientation: Gradient.Horizontal
 
                         GradientStop { position: 0; color: win.k.bay }
-                        GradientStop { position: 1; color: Qt.rgba(0.024, 0.024, 0.031, 0) }
+                        GradientStop { position: 1; color: Qt.alpha(win.k.bay, 0) }
                     }
                 }
 
@@ -273,7 +273,7 @@ PanelWindow {
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
 
-                        GradientStop { position: 0; color: Qt.rgba(0.024, 0.024, 0.031, 0) }
+                        GradientStop { position: 0; color: Qt.alpha(win.k.bay, 0) }
                         GradientStop { position: 1; color: win.k.bay }
                     }
                 }
@@ -284,10 +284,10 @@ PanelWindow {
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
 
-                        GradientStop { position: 0; color: Qt.rgba(0.95, 0.94, 0.93, 0) }
-                        GradientStop { position: 0.22; color: Qt.rgba(0.95, 0.94, 0.93, 0.5) }
-                        GradientStop { position: 0.78; color: Qt.rgba(0.95, 0.94, 0.93, 0.5) }
-                        GradientStop { position: 1; color: Qt.rgba(0.95, 0.94, 0.93, 0) }
+                        GradientStop { position: 0; color: Qt.alpha(Theme.imperial.bright, 0) }
+                        GradientStop { position: 0.22; color: Qt.alpha(Theme.imperial.bright, 0.5) }
+                        GradientStop { position: 0.78; color: Qt.alpha(Theme.imperial.bright, 0.5) }
+                        GradientStop { position: 1; color: Qt.alpha(Theme.imperial.bright, 0) }
                     }
                 }
             }

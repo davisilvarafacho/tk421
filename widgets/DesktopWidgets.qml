@@ -10,14 +10,14 @@ import "logic.js" as Logic
 
 // Desktop widgets: two 400 px columns on the flanks of the screen, the centre left to the wallpaper.
 // Left: clock, systems, Claude plan. Right: agenda, now playing, audio (cava spectrum), comms.
-// btop and lavat are Ghostty windows beside them (widgets/terminals.lua and the tk421-widget-* rules in hyprland.lua).
-// They only show on one workspace (`workspace`, 6 for now) and sit on the Bottom layer, under every window.
+// lavat is a Ghostty window beside them (widgets/terminals.lua and the tk421-widget-* rules in hyprland.lua).
+// They only show on one workspace (`workspace`, 1 for now) and sit on the Bottom layer, under every window.
 // Everything is click-through except the media transport buttons.
 // Prototype: prototypes/widgets/index.html
 Scope {
     id: root
 
-    readonly property int workspace: 6
+    readonly property int workspace: 1
     readonly property bool shown: (Hyprland.focusedMonitor?.activeWorkspace?.id ?? -1) === workspace
 
     property double now: Date.now()
@@ -155,6 +155,15 @@ Scope {
             Layout.fillWidth: true
             Layout.preferredHeight: implicitHeight
             running: root.shown
+        }
+
+        UsageWidget {
+            Layout.fillWidth: true
+            Layout.preferredHeight: implicitHeight
+            usage: CodexUsage
+            providerLabel: "Codex plan"
+            codeIcon: true
+            now: root.now
         }
 
         Item { Layout.fillHeight: true }

@@ -44,7 +44,7 @@ Item {
                 anchors.centerIn: parent
                 name: Sound.outGlyph
                 size: Theme.iconSize.bar
-                color: muteArea.containsMouse ? item.c.text : item.dim ? "#6D727B" : "#B5BAC3"
+                color: muteArea.containsMouse ? item.c.text : item.dim ? Theme.imperial.iconDim : Theme.imperial.icon
 
                 Behavior on color {
                     ColorAnimation { duration: 140 }
@@ -84,7 +84,7 @@ Item {
                 anchors.verticalCenterOffset: 1      // Orbitron's digits sit ~1px high at this size
                 text: Sound.outText
                 textFormat: Text.PlainText
-                color: item.dim ? "#6D727B" : item.c.text
+                color: item.dim ? Theme.imperial.iconDim : item.c.text
                 renderType: Text.CurveRendering
                 font.family: Theme.displayFont
                 font.pixelSize: 10

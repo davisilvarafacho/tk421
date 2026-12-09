@@ -49,7 +49,7 @@ WidgetPanel {
             y: 4
             name: r.icon
             size: Theme.iconSize.panel
-            color: r.muted ? Theme.imperial.faint : "#B5BAC3"
+            color: r.muted ? Theme.imperial.faint : Theme.imperial.icon
         }
 
         Text {
@@ -71,13 +71,13 @@ WidgetPanel {
             width: parent.width - 32 - 50
             height: 3
             radius: 1.5
-            color: "#1F1F25"
+            color: Theme.imperial.track
 
             Rectangle {
                 width: parent.width * Math.max(0, Math.min(1, r.volume))
                 height: parent.height
                 radius: 1.5
-                color: r.muted ? "#4A494D" : "#B9B6B2"
+                color: r.muted ? Theme.tone("#4A494D") : Theme.imperial.steel
 
                 Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             }
@@ -120,7 +120,7 @@ WidgetPanel {
                     width: parent.width
                     height: Math.max(1, parent.height * w.levels[index])
                     radius: 1
-                    color: "#B9B6B2"
+                    color: Theme.imperial.steel
                 }
             }
         }

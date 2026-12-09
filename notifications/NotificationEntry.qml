@@ -24,6 +24,7 @@ QtObject {
     property bool isTransient: false    // not named `transient`: that is a reserved word in QML
     property bool resident: false
     property var actions: []            // [{ index, identifier, text }]; index points into live.actions
+    property int defaultIndex: -1       // index into live.actions of the app's default action (a click), or -1
     property double timestamp: Date.now()
     property bool unread: true
     property bool dropped: false        // removed by the service: ignore anything else that happens to it
@@ -50,6 +51,7 @@ QtObject {
         isTransient = n.transient === true || n.mockTransient === true      // reading n.transient is fine; declaring it is not
         resident = n.resident
         actions = Logic.pickActions(n.actions)
+        defaultIndex = Logic.defaultIndex(n.actions)
     }
 
     // Property changes arrive one at a time; one timer turns a replacement into a single update.

@@ -1,6 +1,8 @@
 import QtQuick
+import QtQuick.Effects
 
 import "../theme"
+import "../components"
 
 // The quiet ink panel every desktop widget sits in: the shell's 20 px radius, opaque black, faint hairline.
 // A small Orbitron label top-left, an optional Geist note top-right, content below (a Column).
@@ -9,7 +11,8 @@ Rectangle {
 
     property string label: ""
     property string aside: ""
-    property url icon: ""               // optional monochrome mark before the label (an SVG in assets/)
+    property url icon: ""
+    property string iconName: ""               // optional monochrome mark before the label (an SVG in assets/)
     default property alias content: body.data
 
     implicitHeight: body.y + body.implicitHeight + 20
@@ -27,11 +30,23 @@ Rectangle {
         height: 15
         visible: panel.icon.toString() !== ""
         source: panel.icon
+        layer.enabled: Theme.whiteMode
+        layer.effect: MultiEffect { brightness: -0.65 }
         sourceSize: Qt.size(15, 15)
     }
 
+    Icon {
+        id: symbolMark
+        x: 20
+        y: 16
+        visible: panel.iconName !== ""
+        name: panel.iconName
+        color: Theme.imperial.muted
+        size: 15
+    }
+
     Text {
-        x: mark.visible ? 20 + 15 + 9 : 20
+        x: (mark.visible || symbolMark.visible) ? 20 + 15 + 9 : 20
         y: 19
         text: panel.label
         color: Theme.imperial.muted

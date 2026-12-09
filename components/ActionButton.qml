@@ -20,7 +20,7 @@ Rectangle {
 
     color: !area.containsMouse ? "transparent"
         : primary ? (danger ? Qt.rgba(0.631, 0.302, 0.333, 0.18) : c.accentDim)
-        : Qt.rgba(0.91, 0.9, 0.89, 0.06)
+        : Qt.alpha(Theme.imperial.text, 0.06)
     border.width: 1
     border.color: primary ? (danger ? c.danger : c.accent) : "transparent"
 

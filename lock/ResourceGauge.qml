@@ -47,7 +47,7 @@ Item {
             const s = width
             const outline = Logic.shape(root.shape, s, s)
             ctx.path = outline
-            ctx.fillStyle = "#121216"
+            ctx.fillStyle = Theme.tone("#121216")
             ctx.fill()
             ctx.save()
             ctx.path = outline
@@ -66,7 +66,7 @@ Item {
             ctx.lineTo(s, s)
             ctx.lineTo(0, s)
             ctx.closePath()
-            ctx.fillStyle = Qt.rgba(0.95, 0.94, 0.93, 0.10)
+            ctx.fillStyle = Qt.alpha(Theme.imperial.bright, 0.10)
             ctx.fill()
             ctx.beginPath()
             for (let j = 0; j <= 24; j++) {
@@ -77,12 +77,12 @@ Item {
                 else
                     ctx.lineTo(x, y)
             }
-            ctx.strokeStyle = Qt.rgba(0.95, 0.94, 0.93, 0.35)
+            ctx.strokeStyle = Qt.alpha(Theme.imperial.bright, 0.35)
             ctx.lineWidth = 1
             ctx.stroke()
             ctx.restore()
             ctx.path = outline
-            ctx.strokeStyle = Qt.rgba(1, 1, 1, 0.09)
+            ctx.strokeStyle = Qt.alpha(Theme.imperial.foreground, 0.09)
             ctx.lineWidth = 1
             ctx.stroke()
         }
@@ -102,7 +102,7 @@ Item {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: root.value.toFixed(1) + "%"
-            color: "#F2F0ED"
+            color: Theme.imperial.bright
             font.family: Theme.fontFamily
             font.pixelSize: Math.round(30 * root.fontScale)
             font.weight: Font.DemiBold

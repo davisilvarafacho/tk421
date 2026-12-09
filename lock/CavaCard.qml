@@ -70,7 +70,7 @@ Tile {
             width: parent.width
             height: 1
             y: Math.round(parent.height / 2)
-            color: Qt.rgba(1, 1, 1, 0.04)
+            color: Qt.alpha(Theme.imperial.foreground, 0.04)
             opacity: bars.opacity
         }
 

@@ -371,7 +371,7 @@ Item {
             width: select.width
             height: 28
             radius: 8
-            color: headerArea.containsMouse || select.expanded ? "#24242C" : Theme.imperial.surfaceAlt
+            color: headerArea.containsMouse || select.expanded ? Theme.tone("#24242C") : Theme.imperial.surfaceAlt
             opacity: select.disabled ? 0.35 : 1
 
             Behavior on color { ColorAnimation { duration: 120 } }
@@ -421,7 +421,7 @@ Item {
             height: Math.min(list.contentHeight + 8, 164)
             visible: select.expanded
             radius: 10
-            color: "#0D0D10"
+            color: Theme.imperial.rowHover
             clip: true
 
             ListView {
@@ -524,8 +524,8 @@ Item {
                     height: cells.steps ? 6 : 28
                     radius: cells.steps ? 3 : 8
                     color: cells.steps
-                        ? (cell.lit ? Theme.imperial.text : cellArea.containsMouse && !cells.disabled ? "#2E2E36" : Theme.imperial.surfaceAlt)
-                        : (cell.lit ? Theme.imperial.surfaceAlt : cellArea.containsMouse && !cells.disabled ? "#16161B" : Theme.imperial.rowHover)
+                        ? (cell.lit ? Theme.imperial.text : cellArea.containsMouse && !cells.disabled ? Theme.tone("#2E2E36") : Theme.imperial.surfaceAlt)
+                        : (cell.lit ? Theme.imperial.surfaceAlt : cellArea.containsMouse && !cells.disabled ? Theme.tone("#16161B") : Theme.imperial.rowHover)
 
                     Behavior on color { ColorAnimation { duration: 120 } }
 

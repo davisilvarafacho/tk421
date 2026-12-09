@@ -132,6 +132,17 @@ TestCase {
         compare(out[0].text.length, Logic.LIMITS.actionText)
     }
 
+    // ---- defaultIndex ----
+    function test_defaultIndex_finds_the_default_action() {
+        compare(Logic.defaultIndex([{ identifier: "join", text: "Join" }, { identifier: "default", text: "" }]), 1)
+    }
+
+    function test_defaultIndex_none() {
+        compare(Logic.defaultIndex(null), -1)
+        compare(Logic.defaultIndex([]), -1)
+        compare(Logic.defaultIndex([{ identifier: "join", text: "Join" }]), -1)
+    }
+
     // ---- appLabel ----
     function test_appLabel_plain_app_keeps_its_name() {
         const l = Logic.appLabel("Ghostty", "com.mitchellh.ghostty", "Build finished")

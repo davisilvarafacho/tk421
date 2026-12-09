@@ -12,6 +12,12 @@ launcher/history.json
 # Vivaldi theme zip, built by vivaldi/build-theme.lua
 vivaldi/dist/
 
+# TK421-Folders icon theme, built by folder-icons/build.lua
+folder-icons/dist/
+
+# Patched HyprFM build (sources, work dir, packages), made by hyprfm/update.lua
+hyprfm/build/
+
 # Tool caches with session data (they hold chat prompts): local only
 .trail/cache/
 graft/.cache/

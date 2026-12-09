@@ -42,7 +42,7 @@ WidgetPanel {
                 visible: row.index > 0
                 width: parent.width
                 height: 1
-                color: Qt.rgba(1, 1, 1, 0.05)
+                color: Qt.alpha(Theme.imperial.foreground, 0.05)
             }
 
             Rectangle {

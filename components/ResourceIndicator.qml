@@ -16,7 +16,7 @@ Row {
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: 1      // Orbitron's digits sit ~1px high at this size
         text: indicator.label
-        color: "#B5BAC3"
+        color: Theme.imperial.icon
         renderType: Text.CurveRendering
         font.family: Theme.displayFont
         font.pixelSize: 10
@@ -28,7 +28,7 @@ Row {
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: 1      // Orbitron's digits sit ~1px high at this size
         text: Math.round(indicator.value) + "%"
-        color: "#E8E6E3"
+        color: Theme.imperial.text
         renderType: Text.CurveRendering
         font.family: Theme.displayFont
         font.pixelSize: 10

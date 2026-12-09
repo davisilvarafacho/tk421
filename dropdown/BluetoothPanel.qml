@@ -49,7 +49,7 @@ Item {
             width: 32
             height: 18
             radius: 9
-            color: Bt.powered ? panel.c.text : swArea.containsMouse ? "#24242C" : panel.c.surfaceAlt
+            color: Bt.powered ? panel.c.text : swArea.containsMouse ? Theme.tone("#24242C") : panel.c.surfaceAlt
             // Off, the track would vanish on the ink (1.2:1): a faint edge keeps the switch visible.
             border.width: Bt.powered ? 0 : 1
             border.color: panel.c.faint

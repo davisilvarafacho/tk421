@@ -32,7 +32,7 @@ WidgetPanel {
             anchors.centerIn: parent
             name: b.icon
             size: Theme.iconSize.panel
-            color: area.containsMouse ? Theme.imperial.text : "#B5BAC3"
+            color: area.containsMouse ? Theme.imperial.text : Theme.imperial.icon
         }
 
         MouseArea {
@@ -57,8 +57,8 @@ WidgetPanel {
             radius: 10
             gradient: Gradient {
                 orientation: Gradient.Vertical
-                GradientStop { position: 0; color: "#3A3A40" }
-                GradientStop { position: 1; color: "#121215" }
+                GradientStop { position: 0; color: Theme.tone("#3A3A40") }
+                GradientStop { position: 1; color: Theme.tone("#121215") }
             }
 
             Image {
@@ -207,13 +207,13 @@ WidgetPanel {
             anchors.verticalCenter: parent.verticalCenter
             height: 3
             radius: 1.5
-            color: "#1F1F25"
+            color: Theme.imperial.track
 
             Rectangle {
                 width: parent.width * Math.max(0, Math.min(1, Media.position / Math.max(1, Media.length)))
                 height: parent.height
                 radius: 1.5
-                color: "#B9B6B2"
+                color: Theme.imperial.steel
             }
         }
     }

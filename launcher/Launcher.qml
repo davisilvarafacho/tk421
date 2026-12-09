@@ -11,6 +11,7 @@ import "../services"
 import "../theme"
 import "Fuzzy.js" as Fuzzy
 import "logic.js" as Logic
+import "../dock/logic.js" as DockLogic
 
 // SUPER+Space: the Dynamic Island grows into the launcher (prototype prototypes/launcher/island.html, surface brief
 // .impeccable/surfaces/launcher-launcher-qml.md). A fullscreen Overlay window: scrim, then the island silhouette, which
@@ -40,6 +41,26 @@ PanelWindow {
     property int current: 0
     property int actIndex: -1       // >= 0 while the arrow keys walk the selected app's own actions
     readonly property var sel: rows[current] ?? null
+    // The dock's pinned desktop ids, read from its state file; Ctrl+D pins or unpins through the dock's IPC.
+    property var dockPinned: DockLogic.DEFAULT_PINNED.slice()
+    readonly property bool selDocked: sel?.kind === "app" && dockPinned.indexOf(sel.entry.id) >= 0
+
+    FileView {
+        path: Quickshell.shellPath("dock/state.json")
+        watchChanges: true
+        printErrors: false      // absent until the dock's first change: the defaults stand
+        onFileChanged: reload()
+        onLoaded: win.dockPinned = DockLogic.parseState(text()).pinned
+    }
+
+    function toggleDock(r) {
+        if (!r || r.kind !== "app")
+            return
+        const id = r.entry.id
+        const on = dockPinned.indexOf(id) >= 0
+        dockPinned = on ? dockPinned.filter(k => k !== id) : dockPinned.concat([id])      // until the file catches up
+        Quickshell.execDetached(["qs", "ipc", "-p", Quickshell.env("HOME") + "/.config/quickshell/shell.qml", "call", "dock", on ? "unpin" : "pin", id])
+    }
     property double now: Date.now()
     // Hover only selects on real pointer movement: a list that changes under a parked cursor makes Qt send a
     // synthetic move, which must not steal the keyboard selection.
@@ -289,6 +310,15 @@ PanelWindow {
         onTriggered: win.shown = false
     }
 
+    // A middle click on the island (island/Island.qml) toggles the launcher like SUPER+Space does.
+    Connections {
+        target: Launch
+
+        function onToggleRequested() {
+            win.open ? win.hide() : win.show()
+        }
+    }
+
     IpcHandler {
         target: "launcher"
 
@@ -528,6 +558,9 @@ PanelWindow {
                             win.actIndex = Math.min(win.actIndex + 1, acts.length - 1)
                         } else if (event.key === Qt.Key_Left && win.actIndex >= 0) {
                             win.actIndex--
+                        // Ctrl+D (keep in dock) disabled on 2026-11-17: the dock is off
+                        // } else if (ctrl && event.key === Qt.Key_D && win.sel?.kind === "app") {
+                        //     win.toggleDock(win.sel)
                         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                             win.activate(win.current)
                         } else {
@@ -662,7 +695,7 @@ PanelWindow {
                             width: Math.min(implicitWidth, room)
                             anchors.verticalCenter: parent.verticalCenter
                             textFormat: Text.StyledText
-                            text: Fuzzy.markup(row.modelData.name, row.modelData.idx ?? [], row.sel ? "#ffffff" : win.c.text)
+                            text: Fuzzy.markup(row.modelData.name, row.modelData.idx ?? [], row.sel ? Theme.imperial.foreground : win.c.text)
                             color: row.sel ? win.c.text : win.c.muted
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -921,6 +954,9 @@ PanelWindow {
                                 parts.push("Last opened " + Logic.agoLong(r.last, win.now))
                             if (r.windows > 0)
                                 parts.push(r.windows + (r.windows === 1 ? " window open" : " windows open"))
+                            // "In dock" disabled on 2026-11-17: the dock is off
+                            // if (win.dockPinned.indexOf(r.entry.id) >= 0)
+                            //     parts.push("In dock")
                             return parts.join("    ")
                         }
                         textFormat: Text.PlainText
@@ -955,7 +991,7 @@ PanelWindow {
                             radius: 10
                             color: on || actMouse.containsMouse ? win.c.surfaceAlt : win.c.rowHover
                             border.width: on ? 1 : 0
-                            border.color: Qt.rgba(1, 1, 1, 0.14)
+                            border.color: Qt.alpha(Theme.imperial.foreground, 0.14)
 
                             Behavior on color { ColorAnimation { duration: 140 } }
 
@@ -1025,6 +1061,13 @@ PanelWindow {
                         key: "→"
                         label: "Actions"
                     }
+
+                    // Ctrl D hint disabled on 2026-11-17: the dock is off
+                    // KeyHint {
+                    //     visible: win.sel?.kind === "app"
+                    //     key: "Ctrl D"
+                    //     label: win.selDocked ? "Remove from dock" : "Keep in dock"
+                    // }
 
                     KeyHint {
                         key: "Esc"

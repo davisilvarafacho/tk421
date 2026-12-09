@@ -91,7 +91,7 @@ Item {
                 width: offlineLabel.implicitWidth + 16
                 height: 20
                 radius: 10
-                color: Qt.rgba(1, 1, 1, 0.06)
+                color: Qt.alpha(Theme.imperial.foreground, 0.06)
 
                 Text {
                     id: offlineLabel
@@ -225,7 +225,7 @@ Item {
                     x: 38
                     width: parent.width - x
                     height: 1
-                    color: Qt.rgba(1, 1, 1, 0.06)
+                    color: Qt.alpha(Theme.imperial.foreground, 0.06)
                 }
             }
         }
@@ -249,9 +249,9 @@ Item {
                 width: lane - (modelData.lanes > 1 ? 4 : 0)
                 height: Math.max(26, (modelData.end - modelData.start) / 60 * root.hour - 2)
                 radius: 9
-                color: next ? root.c.surfaceAlt : blockHover.hovered ? "#121217" : root.c.rowHover
+                color: next ? root.c.surfaceAlt : blockHover.hovered ? Theme.tone("#121217") : root.c.rowHover
                 border.width: 1
-                border.color: next ? Qt.rgba(1, 1, 1, 0.22) : root.c.hairline
+                border.color: next ? Qt.alpha(Theme.imperial.foreground, 0.22) : root.c.hairline
                 opacity: past ? 0.45 : 1
                 clip: true
 
@@ -297,7 +297,7 @@ Item {
                         renderType: Text.CurveRendering
                         anchors.centerIn: parent
                         text: block.next ? Day.until(block.modelData.start - root.nowMinutes) : ""
-                        color: "#000000"
+                        color: Theme.imperial.ink
                         font.family: Theme.fontFamily
                         font.pixelSize: 11
                         font.weight: Font.DemiBold

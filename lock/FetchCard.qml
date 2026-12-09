@@ -64,13 +64,13 @@ Tile {
                 width: prompt.implicitWidth + 20
                 height: prompt.implicitHeight + 12
                 radius: 8
-                color: "#F2F0ED"
+                color: Theme.imperial.bright
 
                 Text {
                     id: prompt
                     anchors.centerIn: parent
                     text: ">"
-                    color: "#000000"
+                    color: Theme.imperial.ink
                     font.family: Theme.monoFont
                     font.pixelSize: root.monoSize
                     font.weight: Font.DemiBold

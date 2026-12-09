@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TK-421 · Workspace preview + move window</title>
+<style>
+  /* Prototype for two things on the bar's workspace pill (components/WorkspaceIndicator.qml):
+     1. hover a number -> a preview of that workspace (the windows where they really sit on the 2560x1080 screen);
+     2. drag a window tile from the preview onto another number -> the window moves there, silently (you stay put).
+     Pill, capsule and panel language copied from the live shell: opaque ink, 1 px hairline, Orbitron digits, Geist text,
+     graphite only, the blue accent only on the active underline. Mock data: no real window titles. */
+  :root {
+    color-scheme: dark;
+    --bg: #050505;
+    --ink: #000;
+    --hairline: rgba(255,255,255,.09);
+    --surface-alt: #1a1a21;
+    --row-hover: #0d0d10;
+    --text: #e8e6e3;
+    --muted: #8e8b88;
+    --faint: #75737a;
+    --accent: #506a9b;
+    --display: "Orbitron", "Geist", ui-sans-serif, sans-serif;
+    --ui: "Geist", ui-sans-serif, system-ui, sans-serif;
+    --ease: cubic-bezier(.22,1,.36,1);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: var(--bg); }
+  body { font-family: var(--ui); color: var(--text); overflow: hidden; -webkit-font-smoothing: antialiased; user-select: none; }
+  .wall { position: fixed; inset: 0; background:
+      radial-gradient(1200px 600px at 70% 80%, #17171c 0%, transparent 70%),
+      radial-gradient(900px 500px at 20% 10%, #121216 0%, transparent 70%), #08080a; }
+
+  /* ---------- the bar (context) ---------- */
+  .pill { position: fixed; top: 4px; height: 30px; display: flex; align-items: center;
+          background: var(--ink); border: 1px solid var(--hairline); border-radius: 15px; }
+  .res { left: 30px; padding: 0 16px; gap: 14px; font: 500 10px/1 var(--display); letter-spacing: .4px; color: var(--muted); }
+  .res b { color: var(--text); font-weight: 500; }
+  .ws { left: 262px; padding: 0 12px; gap: 0; transition: border-radius 220ms var(--ease); }
+  .ws.docked { border-bottom-left-radius: 15px; }
+
+  .cell { position: relative; width: 28px; height: 22px; display: grid; place-items: center; border-radius: 8px;
+          font: 900 12px/1 var(--display); letter-spacing: .4px; color: var(--text); cursor: default;
+          transition: background 140ms, opacity 140ms, transform 200ms var(--ease); }
+  .cell span { position: relative; top: 1px; }
+  .cell::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 8px; height: 1px; margin-left: -4px;
+                 background: var(--accent); opacity: 0; transition: opacity 150ms; }
+  .cell.active::after { opacity: 1; }
+  .cell.hover { background: var(--surface-alt); }
+  .cell .dot { position: absolute; top: 2px; right: 4px; width: 3px; height: 3px; border-radius: 50%; background: var(--faint); opacity: 0; }
+  .cell.has .dot { opacity: .9; }                           /* a quiet dot: this workspace holds windows */
+  /* while dragging */
+  body.dragging .cell { background: rgba(255,255,255,.035); }
+  body.dragging .cell.src { opacity: .28; }
+  body.dragging .cell.target { background: #2a2a33; transform: translateY(-1px) scale(1.08); }
+  .cell.pulse { animation: pulse 520ms var(--ease); }
+  @keyframes pulse { 0% { background: #55555f; transform: scale(1.18); } 100% { background: transparent; transform: scale(1); } }
+
+  /* ---------- the preview panel: floats 6 px under the pill, same ink fill and hairline as the other panels ---------- */
+  .panel { position: fixed; left: 262px; top: 40px; width: 440px; padding: 14px 14px 12px; background: var(--ink);
+           border: 1px solid var(--hairline); border-radius: 18px; opacity: 0; pointer-events: none;
+           transform: translateY(-4px) scale(.985); transform-origin: 40px 0;
+           transition: opacity 160ms, transform 260ms var(--ease); }
+  .panel.open { opacity: 1; pointer-events: auto; transform: none; }
+  .head { display: flex; align-items: baseline; justify-content: space-between; padding: 2px 6px 10px; }
+  .head h2 { font: 700 10px/1 var(--display); letter-spacing: 1.6px; color: var(--text); }
+  .head small { font-size: 12px; color: var(--faint); }
+
+  .screen { position: relative; width: 100%; aspect-ratio: 2560 / 1080; border-radius: 10px; overflow: hidden;
+            background: #070709; border: 1px solid var(--hairline); }
+  .screen::before { content: ""; position: absolute; inset: 0; opacity: .5;
+                    background-image: linear-gradient(var(--hairline) 1px, transparent 1px), linear-gradient(90deg, var(--hairline) 1px, transparent 1px);
+                    background-size: 12.5% 33.333%; mask-image: radial-gradient(ellipse at center, #000 30%, transparent 85%); }
+  .empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--faint); font-size: 12px; line-height: 1.5; }
+  .empty b { display: block; color: var(--muted); font-weight: 500; font-size: 13px; }
+
+  .win { position: absolute; border-radius: 6px; background: #121216; border: 1px solid rgba(255,255,255,.12);
+         overflow: hidden; padding: 6px 7px; display: flex; flex-direction: column; gap: 5px; cursor: grab;
+         transition: background 140ms, border-color 140ms, opacity 160ms, transform 260ms var(--ease); }
+  .win:hover { background: #1a1a21; border-color: rgba(255,255,255,.22); }
+  .win.pinned { cursor: default; background: rgba(18,18,22,.55); border-style: dashed; border-color: rgba(255,255,255,.16); }
+  .win.pinned:hover { background: rgba(18,18,22,.55); }
+  .win.lifted { opacity: .25; }
+  .win .bar { height: 3px; width: 28%; border-radius: 2px; background: rgba(255,255,255,.16); flex: none; }
+  .win .row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .ico { flex: none; width: 16px; height: 16px; border-radius: 5px; display: grid; place-items: center;
+         background: #26262d; color: var(--muted); font: 600 9px/1 var(--ui); }
+  .win .t { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .win:hover .t { color: var(--text); }
+  .win .pin { margin-left: auto; flex: none; width: 10px; height: 10px; color: var(--faint); }
+  .win .pin svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: square; }
+  .win.small .t, .win.small .bar { display: none; }
+
+  .foot { display: flex; align-items: center; gap: 8px; padding: 10px 6px 0; font-size: 12px; color: var(--faint); min-height: 28px; }
+  .foot kbd { font: 500 10px/1 var(--ui); padding: 3px 6px; border-radius: 6px; background: var(--surface-alt); color: var(--muted); }
+  body.dragging .foot .idle { display: none; }
+  .foot .drag { display: none; color: var(--text); }
+  body.dragging .foot .drag { display: inline; }
+
+  /* drag ghost */
+  .ghost { position: fixed; z-index: 50; pointer-events: none; width: 168px; padding: 8px 9px; border-radius: 9px;
+           background: #1d1d24; border: 1px solid rgba(255,255,255,.28); box-shadow: 0 10px 30px rgba(0,0,0,.6);
+           display: none; align-items: center; gap: 7px; transform: translate(-24px, -18px) rotate(-1.5deg);
+           transition: transform 220ms var(--ease), opacity 220ms; }
+  .ghost .t { font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ghost.flying { transition: transform 260ms var(--ease), opacity 260ms; opacity: 0; }
+
+  /* result toast: a quiet row under the pill's panel */
+  .toast { position: fixed; left: 262px; top: 40px; display: flex; align-items: center; gap: 12px; padding: 9px 12px 9px 14px;
+           background: var(--ink); border: 1px solid var(--hairline); border-radius: 14px; font-size: 12px; color: var(--muted);
+           opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity 180ms, transform 260ms var(--ease); }
+  .toast.show { opacity: 1; transform: none; pointer-events: auto; }
+  .toast b { color: var(--text); font-weight: 500; }
+  .toast button { border: 0; background: transparent; color: var(--text); font: 500 12px var(--ui); padding: 4px 8px; border-radius: 8px; cursor: pointer; }
+  .toast button:hover { background: var(--row-hover); }
+
+  /* review notes (not part of the design) */
+  .notes { position: fixed; left: 30px; bottom: 24px; width: 560px; font-size: 12px; line-height: 1.6; color: var(--faint); }
+  .notes h3 { font: 700 10px/1 var(--display); letter-spacing: 1.6px; color: var(--muted); margin-bottom: 10px; }
+  .notes li { margin: 0 0 4px 16px; }
+  .notes button { margin-top: 10px; border: 1px solid var(--hairline); background: transparent; color: var(--muted); font: 500 12px var(--ui);
+                  padding: 6px 12px; border-radius: 9px; cursor: pointer; }
+  .notes button:hover { background: var(--row-hover); color: var(--text); }
+</style>
+</head>
+<body>
+<div class="wall"></div>
+
+<div class="pill res"><span>CPU <b>18%</b></span><span>RAM <b>42%</b></span><span>GPU <b>9%</b></span></div>
+<div class="pill ws" id="ws"></div>
+
+<div class="panel" id="panel">
+  <div class="head"><h2 id="title">WORKSPACE 1</h2><small id="count"></small></div>
+  <div class="screen" id="screen"></div>
+  <div class="foot">
+    <span class="idle">Drag a window onto a number to move it</span>
+    <span class="drag" id="dragMsg"></span>
+  </div>
+</div>
+
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="undo">Undo</button></div>
+<div class="ghost" id="ghost"><div class="ico" id="gIco"></div><div class="t" id="gT"></div></div>
+
+<div class="notes">
+  <h3>REVIEW NOTES</h3>
+  <ul>
+    <li>Hover 1–4: preview opens after 120 ms and closes 180 ms after the pointer leaves the pill and the panel (same rule as the resources panel).</li>
+    <li>Tiles sit where the windows really are (2560x1080 map). No live thumbnails: they need a screen-capture protocol that is not confirmed here, so a tile is the app mark and its title.</li>
+    <li>The dashed tile with a pin is the floating Picture-in-Picture: pinned, it appears on every workspace and cannot be moved.</li>
+    <li>Drag a solid tile onto another number. The window moves silently, you stay on this workspace, Undo for 5 s. The dot on a number means it holds windows.</li>
+    <li>Workspace 6 (desktop widgets) is never a target.</li>
+  </ul>
+  <button id="reset">Reset mock data</button>
+</div>
+
+<script>
+(() => {
+  const SCREEN_W = 2560, SCREEN_H = 1080;
+  const PIN = { id: "pip", app: "Vivaldi", title: "Picture in picture", mark: "V", x: 1620, y: 640, w: 868, h: 371, pinned: true };
+  const seed = () => ({
+    1: [ { id: "rd",  app: "RustDesk", title: "Remote desktop", mark: "R", x: 140,  y: 120, w: 900, h: 560 } ],
+    2: [ { id: "web", app: "Vivaldi",  title: "Docs · Quickshell",  mark: "V", x: 90,   y: 70,  w: 1500, h: 900 },
+         { id: "tg",  app: "Telegram", title: "Telegram",           mark: "T", x: 1680, y: 70,  w: 780,  h: 560 } ],
+    3: [ { id: "g1",  app: "Ghostty",  title: "~/Development",      mark: "G", x: 60,   y: 60,  w: 1210, h: 960 },
+         { id: "g2",  app: "Ghostty",  title: "htop",               mark: "G", x: 1290, y: 60,  w: 1210, h: 960 } ],
+    4: []
+  });
+  let data = seed();
+  let shown = 1, active = 1, undoInfo = null;
+
+  const ws = document.getElementById("ws"), panel = document.getElementById("panel"), screenEl = document.getElementById("screen");
+  const titleEl = document.getElementById("title"), countEl = document.getElementById("count");
+  const ghost = document.getElementById("ghost"), toast = document.getElementById("toast");
+  const cells = [];
+
+  for (let n = 1; n <= 4; n++) {
+    const c = document.createElement("div");
+    c.className = "cell"; c.dataset.n = n; c.innerHTML = `<span>${n}</span><i class="dot"></i>`;
+    ws.appendChild(c); cells.push(c);
+  }
+  const pinIcon = '<svg viewBox="0 0 24 24"><path d="M9 3h6v6l3 4H6l3-4zM12 13v8"/></svg>';
+
+  function refreshCells() {
+    cells.forEach(c => {
+      const n = +c.dataset.n;
+      c.classList.toggle("active", n === active);
+      c.classList.toggle("has", data[n].length > 0);
+    });
+  }
+
+  /* ---------- preview ---------- */
+  function renderPreview(n) {
+    shown = n;
+    const wins = data[n].concat([PIN]);                        // pinned windows follow you, so they show on every workspace
+    titleEl.textContent = "WORKSPACE " + n;
+    const real = data[n].length;
+    countEl.textContent = real === 0 ? "Empty" : real + (real === 1 ? " window" : " windows");
+    screenEl.innerHTML = "";
+    if (real === 0) {
+      const e = document.createElement("div"); e.className = "empty";
+      e.innerHTML = "<div><b>Nothing here yet</b>Drop a window on this number to start it</div>";
+      screenEl.appendChild(e);
+    }
+    wins.forEach(w => {
+      const el = document.createElement("div");
+      el.className = "win" + (w.pinned ? " pinned" : "") + (w.w * 100 / SCREEN_W < 22 ? " small" : "");
+      el.dataset.id = w.id;
+      Object.assign(el.style, { left: w.x / SCREEN_W * 100 + "%", top: w.y / SCREEN_H * 100 + "%", width: w.w / SCREEN_W * 100 + "%", height: w.h / SCREEN_H * 100 + "%" });
+      el.innerHTML = `<div class="row"><div class="ico">${w.mark}</div><div class="t"></div>${w.pinned ? '<div class="pin">' + pinIcon + "</div>" : ""}</div><div class="bar"></div>`;
+      el.querySelector(".t").textContent = w.pinned ? "Picture in picture · follows you" : w.title;   // textContent: titles come from outside
+      if (!w.pinned) el.addEventListener("pointerdown", e => startDrag(e, w, el));
+      screenEl.appendChild(el);
+    });
+  }
+
+  /* ---------- hover open/close ---------- */
+  let openT = 0, closeT = 0, dragging = null;
+  const overPill = () => ws.matches(":hover"), overPanel = () => panel.matches(":hover");
+  function open(n) { clearTimeout(closeT); renderPreview(n); panel.classList.add("open"); ws.classList.add("docked"); hideToast(); cells.forEach(c => c.classList.toggle("hover", +c.dataset.n === n)); }
+  function scheduleClose() {
+    clearTimeout(closeT);
+    closeT = setTimeout(() => { if (dragging || overPill() || overPanel()) return; panel.classList.remove("open"); ws.classList.remove("docked"); cells.forEach(c => c.classList.remove("hover")); }, 180);
+  }
+  cells.forEach(c => {
+    c.addEventListener("pointerenter", () => {
+      if (dragging) return;
+      clearTimeout(openT);
+      const n = +c.dataset.n;
+      openT = setTimeout(() => open(n), panel.classList.contains("open") ? 0 : 120);
+    });
+    c.addEventListener("pointerleave", () => { clearTimeout(openT); scheduleClose(); });
+    c.addEventListener("click", () => { active = +c.dataset.n; refreshCells(); });
+  });
+  panel.addEventListener("pointerleave", scheduleClose);
+
+  /* ---------- drag ---------- */
+  function startDrag(e, w, el) {
+    if (e.button !== 0) return;
+    const sx = e.clientX, sy = e.clientY; let started = false;
+    const move = ev => {
+      if (!started && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
+      if (!started) {
+        started = true; dragging = { w, from: shown, el };
+        document.body.classList.add("dragging"); el.classList.add("lifted");
+        document.getElementById("gIco").textContent = w.mark; document.getElementById("gT").textContent = w.title;
+        ghost.style.display = "flex"; ghost.classList.remove("flying"); ghost.style.opacity = 1;
+        cells.forEach(c => c.classList.toggle("src", +c.dataset.n === shown));
+      }
+      ghost.style.left = ev.clientX + "px"; ghost.style.top = ev.clientY + "px";
+      const t = targetAt(ev.clientX, ev.clientY);
+      cells.forEach(c => c.classList.toggle("target", c === t));
+      document.getElementById("dragMsg").textContent = t ? `Move ${w.title} to workspace ${t.dataset.n}` : `Moving ${w.title}…`;
+    };
+    const up = ev => {
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+      if (!started) return;
+      const t = targetAt(ev.clientX, ev.clientY), d = dragging;
+      document.body.classList.remove("dragging"); cells.forEach(c => c.classList.remove("target", "src"));
+      if (t) {
+        const r = t.getBoundingClientRect();
+        ghost.classList.add("flying");
+        ghost.style.left = r.left + r.width / 2 + "px"; ghost.style.top = r.top + r.height / 2 + "px";
+        ghost.style.transform = "translate(-50%,-50%) scale(.2)";
+        setTimeout(() => { ghost.style.display = "none"; ghost.style.transform = ""; }, 280);
+        moveWindow(d.w, d.from, +t.dataset.n, true);
+        t.classList.remove("pulse"); void t.offsetWidth; t.classList.add("pulse");
+      } else { ghost.style.display = "none"; d.el.classList.remove("lifted"); }
+      dragging = null; scheduleClose();
+    };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+  }
+  function targetAt(x, y) {
+    const el = document.elementFromPoint(x, y), c = el && el.closest(".cell");
+    return c && +c.dataset.n !== shown ? c : null;
+  }
+
+  /* ---------- move + undo ---------- */
+  function moveWindow(w, from, to, offerUndo) {
+    data[from] = data[from].filter(x => x.id !== w.id);
+    data[to].push(w);
+    refreshCells(); renderPreview(from);
+    if (offerUndo) {
+      undoInfo = { w, from, to };
+      document.getElementById("toastMsg").innerHTML = `<b></b> moved to workspace ${to}`;
+      document.querySelector("#toastMsg b").textContent = w.title;
+      panel.classList.remove("open"); ws.classList.remove("docked");
+      toast.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(hideToast, 5000);
+    }
+  }
+  function hideToast() { toast.classList.remove("show"); undoInfo = null; }
+  document.getElementById("undo").addEventListener("click", () => {
+    if (!undoInfo) return; const u = undoInfo; hideToast();
+    moveWindow(u.w, u.to, u.from, false);
+  });
+  document.getElementById("reset").addEventListener("click", () => { data = seed(); hideToast(); refreshCells(); renderPreview(shown); });
+
+  refreshCells(); renderPreview(1);
+})();
+</script>
+</body>
+</html>

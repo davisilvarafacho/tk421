@@ -40,7 +40,7 @@ Item {
         width: 30
         height: 30
         radius: 15
-        color: navArea.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
+        color: navArea.containsMouse ? Qt.alpha(Theme.imperial.foreground, 0.06) : "transparent"
 
         Behavior on color { ColorAnimation { duration: 120 } }
 
@@ -123,7 +123,7 @@ Item {
             width: todayLabel.implicitWidth + 22
             height: 26
             radius: 13
-            color: todayArea.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06)
+            color: todayArea.containsMouse ? Qt.alpha(Theme.imperial.foreground, 0.12) : Qt.alpha(Theme.imperial.foreground, 0.06)
 
             Behavior on color { ColorAnimation { duration: 120 } }
 

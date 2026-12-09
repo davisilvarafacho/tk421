@@ -70,9 +70,10 @@ Item {
         sourceSize: Qt.size(32, 32)
         fillMode: Image.PreserveAspectFit
         asynchronous: true
-        layer.enabled: icon.overrideFile === "" && source != ""
+        layer.enabled: (icon.overrideFile === "" || Theme.whiteMode) && source != ""
         layer.effect: MultiEffect {
             saturation: -1
+            brightness: Theme.whiteMode && icon.overrideFile !== "" ? -0.65 : 0
         }
     }
 

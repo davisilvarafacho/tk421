@@ -170,7 +170,7 @@ PanelWindow {
             width: parent.width * Math.max(0, Math.min(100, parent.value)) / 100
             height: parent.height
             radius: 1.5
-            color: "#B9B6B2"
+            color: Theme.imperial.steel
             opacity: 0.85
 
             Behavior on width { Ease { duration: 400 } }
@@ -265,7 +265,7 @@ PanelWindow {
                                     width: parent.width
                                     height: parent.height * Math.max(0, Math.min(100, modelData)) / 100
                                     radius: 1.5
-                                    color: "#B9B6B2"
+                                    color: Theme.imperial.steel
                                     opacity: 0.85
 
                                     Behavior on height { Ease { duration: 400 } }

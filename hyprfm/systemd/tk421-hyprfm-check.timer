@@ -1,0 +1,10 @@
+[Unit]
+Description=TK-421: daily check for HyprFM updates
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target

@@ -183,8 +183,26 @@ Singleton {
         if (!a)
             return
 
+        act(entry, entry.live.actions[a.index])
+    }
+
+    // A click on the notification itself: the app's default action (Telegram opens the chat it came from). It is
+    // handled like one of its buttons. Returns false when there is no default action, so the caller can do something else.
+    function invokeDefault(entry) {
+        if (!entry || entry.dropped || !entry.live || entry.defaultIndex < 0)
+            return false
+
+        const a = entry.live.actions[entry.defaultIndex]
+        if (!a)
+            return false
+
+        act(entry, a)
+        return true
+    }
+
+    function act(entry, action) {
         const resident = entry.resident
-        entry.live.actions[a.index].invoke()
+        action.invoke()
         if (resident) {
             hideToast(true)
             markRead(entry)

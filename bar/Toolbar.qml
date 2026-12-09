@@ -8,8 +8,6 @@ import "../services"
 BarPill {
     id: toolbar
 
-    // Same pill as the tray. The usage chip pads its spark 8 px inside its hover cell (icon cells pad ~5), so the left
-    // side gets 8 px instead of 11: every pill keeps ~16 px between its edge and the first and last glyph.
     implicitWidth: 8 + row.implicitWidth + 11
 
     // The comms log, the toolbar dropdowns and the Claude usage card grow out of this pill: same width, and the pill's
@@ -33,7 +31,10 @@ BarPill {
         spacing: 4
 
         UsageChip {}
+        UsageChip { usage: CodexUsage; useCodeIcon: true }
         KeyboardButton {}
+        HeadsetChip {}
+        ThemeButton {}
         NetworkButton {}
         BluetoothButton {}
         VolumeButton {}

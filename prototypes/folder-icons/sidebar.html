@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imperial Sidebar</title>
+<style>
+  /* HyprFM sidebar icons for TK421-Folders. Today they are Lucide-style line icons compiled into HyprFM
+     (quill-icons, round caps). Proposal: the same Star Wars symbols as the folders, drawn as one-colour outline
+     glyphs in the bar's language (Material Symbols Sharp 300: thin stroke, square caps, mitred joins).
+     They ship as "<name>-symbolic" icons; HyprFM's icon provider tints them with the theme colour, so each is a
+     single colour and only alpha carries detail. Left: today; right: proposal. */
+  :root {
+    --ink: #000000; --hair: rgba(255, 255, 255, 0.09); --surface: #0C0B0D; --raise: #1A1A21;
+    --text: #E8E6E3; --subtext: #B9B6B2; --muted: #8E8B88; --dim: #5E5C5A;
+    --ui: "Geist", ui-sans-serif, system-ui, sans-serif; --display: "Orbitron", "Geist", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: #0e0e11; }
+  body { margin: 0; color: var(--text); font: 13px/1.45 var(--ui); }
+  .page { max-width: 1180px; margin: 0 auto; padding: 32px 16px 64px; display: flex; flex-direction: column; gap: 40px; }
+  h1 { margin: 0; font: 600 15px var(--display); letter-spacing: 0.22em; }
+  header p { margin: 6px 0 0; color: var(--muted); max-width: 80ch; }
+  h2 { margin: 0 0 14px; font: 600 11px var(--display); letter-spacing: 0.24em; color: var(--muted); }
+  code { font-family: "Monaspace Neon", ui-monospace, monospace; font-size: 11.5px; color: var(--subtext); }
+
+  .pair { display: flex; gap: 16px; flex-wrap: wrap; }
+  .col { flex: 1 1 300px; display: flex; flex-direction: column; gap: 10px; }
+  .col > b { font: 600 10.5px var(--display); letter-spacing: 0.18em; color: var(--muted); }
+  .side { width: 100%; max-width: 280px; background: #000; border: 1px solid var(--hair); border-radius: 12px; padding: 10px 8px 14px; display: flex; flex-direction: column; gap: 2px; }
+  .side .title { display: flex; align-items: center; justify-content: space-between; padding: 4px 10px 10px; font: 600 12px var(--ui); color: var(--text); }
+  .side .sec { display: flex; align-items: center; gap: 8px; font: 600 9.5px var(--display); letter-spacing: 0.2em; color: var(--dim); padding: 14px 10px 6px; }
+  .side .row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; color: var(--text); font-size: 13px; }
+  .side .row.on { background: var(--raise); }
+  .side .row.hover { background: #0D0D10; }
+  .side .row.off { color: var(--muted); }
+  .side .row em { margin-left: auto; font-style: normal; font-size: 11px; color: var(--dim); }
+  .side .meter { height: 2px; margin: 2px 10px 6px 38px; background: #1f1f25; position: relative; }
+  .side .meter i { position: absolute; inset: 0 auto 0 0; background: var(--subtext); }
+  svg.i { display: block; flex: none; }
+
+  .sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .card { background: var(--surface); border: 1px solid #1f1f25; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .card .icons { display: flex; align-items: center; justify-content: space-between; }
+  .card .now, .card .new { display: flex; align-items: flex-end; gap: 8px; }
+  .card .now { opacity: 0.55; }
+  .card b { font: 600 9.5px var(--display); letter-spacing: 0.14em; }
+  .card span { font-size: 11px; color: var(--dim); margin-top: -6px; }
+  .card code { font-size: 10px; color: var(--dim); margin-top: -6px; word-break: break-all; }
+
+  .legend { color: var(--muted); font-size: 12px; max-width: 92ch; padding-left: 18px; }
+  .legend li { margin: 5px 0; }
+  .legend b { color: var(--text); font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <h1>IMPERIAL SIDEBAR</h1>
+    <p>The HyprFM sidebar icons, redrawn with the folder symbols as one-colour outline glyphs in the bar's style.
+       Today they are compiled into HyprFM; with the patch the sidebar asks the icon theme first and keeps today's
+       drawing as the fallback.</p>
+  </header>
+
+  <section>
+    <h2>THE SIDEBAR, 18 PX</h2>
+    <div class="pair">
+      <div class="col"><b>TODAY</b><div class="side" id="now"></div></div>
+      <div class="col"><b>PROPOSAL</b><div class="side" id="new"></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>EVERY ICON</h2>
+    <div class="sheet" id="sheet"></div>
+  </section>
+
+  <section>
+    <h2>NOTES</h2>
+    <ul class="legend">
+      <li><b>Same symbols as the folders:</b> Home is the Death Star, Trash the compactor, Pictures the binary sunset,
+          Downloads the jump out of hyperspace, Network the relay tower. New ones: Recents a chrono dial, drives a
+          data vault, USB sticks a data spike, bookmarked folders a crate outline, saved splits the blast doors,
+          the sidebar toggle a sliding hatch, the Bookmarks header an Imperial-style cog.</li>
+      <li>One glyph per thing, whatever its state: an unmounted drive keeps the vault and turns grey, as HyprFM
+          already does with the colour (the same rule as the bar icons).</li>
+      <li>Stroke 1.5 on a 24 grid, square caps, mitred joins: the weight of Material Symbols Sharp 300 in the bar.</li>
+    </ul>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  /* Today: the quill-icons paths (Lucide-style, 24 grid, round caps), copied from HyprFM's sources. */
+  var NOW = {
+    home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+    clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+    trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>',
+    globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+    drive: '<path d="M22 12H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M6 16h.01M10 16h.01"/>',
+    usb: '<circle cx="10" cy="7" r="1"/><circle cx="4" cy="20" r="1"/><path d="M4.7 19.3 19 5"/><path d="m21 3-3 1 2 2Z"/><path d="M9.26 7.68 5 12l2 5"/><path d="m10 14 5 2 3.5-3.5"/><path d="m18 12 1-1 1 1-1 1Z"/>',
+    folder: '<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>',
+    split: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18"/>',
+    panel: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
+    bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>'
+  };
+  function nowIcon(k, size, color) {
+    return '<svg class="i" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + color +
+           '" stroke-width="' + Math.max(1, size / 12) * 24 / size + '" stroke-linecap="round" stroke-linejoin="round">' + NOW[k] + '</svg>';
+  }
+
+  /* Proposal: 24 grid, centre 12,12, stroke 1.5, square caps, mitred joins, one colour. */
+  function arc(cx, cy, r, a0, a1, n) {
+    n = n || 16; var s = "";
+    for (var i = 0; i <= n; i++) { var a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; s += (i ? "L" : "M") + (cx + r * Math.cos(a)).toFixed(2) + " " + (cy + r * Math.sin(a)).toFixed(2); }
+    return s;
+  }
+  var NEW = {
+    home: /* Death Star */ '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 13H20.5"/><circle cx="8.7" cy="8.4" r="2.2"/>',
+    clock: /* chrono dial */ '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5V6M20.5 12H18M12 20.5V18M3.5 12H6"/><path d="M12 12L15.5 8.5"/><rect x="11" y="11" width="2" height="2" fill="currentColor" stroke="none"/>',
+    trash: /* compactor */ '<path d="M4 3.5V20.5M20 3.5V20.5"/><path d="M7.5 8.5L11 12L7.5 15.5M16.5 8.5L13 12L16.5 15.5"/>',
+    image: /* binary sunset */ '<circle cx="9" cy="9.5" r="3.6"/><circle cx="16.6" cy="11" r="2.2"/><path d="M3 18.5Q7 15.5 12 18Q17 20.5 21 17"/>',
+    download: /* out of hyperspace */ '<path d="M6 3V9M12 3V12M18 3V9"/><path d="M4 14L12 20.5L20 14"/>',
+    globe: /* relay tower */ '<path d="M12 9V20.5M8 20.5H16"/><path d="' + arc(12, 8.5, 4.2, 135, 225) + arc(12, 8.5, 4.2, -45, 45) + arc(12, 8.5, 8, 140, 220) + arc(12, 8.5, 8, -40, 40) + '"/>',
+    drive: /* data vault */ '<path d="M3.5 6.5H20.5V17.5H3.5Z"/><path d="M7 10V14M10 10V14M13 10V14"/><rect x="16" y="11" width="2" height="2" fill="currentColor" stroke="none"/>',
+    usb: /* data spike */ '<path d="M9 3.5H15V13H9Z"/><path d="M12 13V20.5"/><path d="M10.5 7H13.5"/>',
+    folder: /* crate outline, isometric */ '<path d="M12 6.5L20.5 10.75L12 15L3.5 10.75Z"/><path d="M3.5 10.75V14.75L12 19L20.5 14.75V10.75M12 15V19"/><path d="M5 10L9 8"/>',
+    split: /* blast doors */ '<path d="M3.5 4.5H11V19.5H3.5ZM13 4.5H20.5V19.5H13Z"/><path d="M8 9.5L10 12L8 14.5M16 9.5L14 12L16 14.5"/>',
+    panel: /* sliding hatch */ '<path d="M3.5 4.5H20.5V19.5H3.5Z"/><path d="M9 4.5V19.5"/><path d="M14 9.5L16.5 12L14 14.5"/>',
+    bookmark: /* Imperial-style cog */ '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="' + [0, 60, 120, 180, 240, 300].map(function (d) { var a = d * Math.PI / 180; return "M" + (12 + 3 * Math.cos(a)).toFixed(2) + " " + (12 + 3 * Math.sin(a)).toFixed(2) + "L" + (12 + 8.5 * Math.cos(a)).toFixed(2) + " " + (12 + 8.5 * Math.sin(a)).toFixed(2); }).join("") + '"/>'
+  };
+  function newIcon(k, size, color) {
+    return '<svg class="i" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + color +
+           '" color="' + color + '" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter">' +
+           /* optical size: the glyphs span 3.5-20.5, Lucide 2-22; scale up so both read the same size, stroke kept at ~1.5 */
+           '<g transform="translate(12 12) scale(1.12) translate(-12 -12)">' + NEW[k] + '</g></svg>';
+  }
+
+  var SUB = "#B9B6B2", MUTED = "#8E8B88", ACCENT = "#B9B6B2";
+  function sidebar(icon) {
+    var h = '<div class="title"><span>Hyprfm</span>' + icon("panel", 16, SUB) + '</div>';
+    [["home", "Home", "on"], ["clock", "Recents"], ["trash", "Trash"], ["globe", "Network"], ["image", "Pictures", "hover"], ["download", "Downloads"]].forEach(function (r) {
+      h += '<div class="row ' + (r[2] || "") + '">' + icon(r[0], 18, SUB) + '<span>' + r[1] + '</span></div>';
+    });
+    h += '<div class="sec">' + icon("bookmark", 16, ACCENT) + 'BOOKMARKS</div>';
+    ["Development", "Documents", "Projects", "Wallpapers"].forEach(function (n) { h += '<div class="row">' + icon("folder", 18, SUB) + '<span>' + n + '</span></div>'; });
+    h += '<div class="row">' + icon("split", 18, SUB) + '<span>Code + Docs</span></div>';
+    h += '<div class="sec">DEVICES</div>';
+    h += '<div class="row">' + icon("drive", 18, SUB) + '<span>System</span><em>15 GB free</em></div><div class="meter"><i style="width:72%"></i></div>';
+    h += '<div class="row">' + icon("usb", 18, SUB) + '<span>Data spike</span><em>3.1 GB free</em></div><div class="meter"><i style="width:40%"></i></div>';
+    h += '<div class="row off">' + icon("drive", 18, MUTED) + '<span>Backup</span><em>not mounted</em></div>';
+    return h;
+  }
+  document.getElementById("now").innerHTML = sidebar(nowIcon);
+  document.getElementById("new").innerHTML = sidebar(newIcon);
+
+  var LIST = [
+    ["home", "HOME", "Death Star", "go-home-symbolic"], ["clock", "RECENTS", "chrono dial", "document-open-recent-symbolic"],
+    ["trash", "TRASH", "compactor", "user-trash-symbolic"], ["globe", "NETWORK", "relay tower", "network-workgroup-symbolic"],
+    ["image", "PICTURES", "binary sunset", "folder-pictures-symbolic"], ["download", "DOWNLOADS", "hyperspace", "folder-download-symbolic"],
+    ["folder", "BOOKMARK ROW", "crate outline", "folder-symbolic"], ["split", "SAVED SPLIT", "blast doors", "view-dual-symbolic"],
+    ["drive", "DRIVE", "data vault", "drive-harddisk-symbolic"], ["usb", "USB", "data spike", "drive-removable-media-symbolic"],
+    ["panel", "TOGGLE SIDEBAR", "sliding hatch", "sidebar-show-symbolic"], ["bookmark", "BOOKMARKS", "Imperial cog", "user-bookmarks-symbolic"]
+  ];
+  document.getElementById("sheet").innerHTML = LIST.map(function (l) {
+    return '<div class="card"><div class="icons"><div class="now">' + nowIcon(l[0], 18, SUB) + nowIcon(l[0], 32, SUB) + '</div><div class="new">' +
+           newIcon(l[0], 18, SUB) + newIcon(l[0], 32, SUB) + '</div></div><b>' + l[1] + '</b><span>' + l[2] + '</span><code>' + l[3] + '</code></div>';
+  }).join("");
+})();
+</script>
+</body>
+</html>

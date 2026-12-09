@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import QtQuick
+import QtQuick.Shapes
 
 import "../components"
 import "../services"
@@ -174,8 +175,9 @@ PanelWindow {
                 x: 22
                 y: header.y + header.height + 8
                 width: parent.width - 44
-                height: Notifications.dnd ? implicitHeight : 0
-                visible: Notifications.dnd
+                // While the log is empty its own copy says it.
+                height: visible ? implicitHeight : 0
+                visible: Notifications.dnd && list.count > 0
                 text: "Comms silenced. Critical alerts still come through."
                 color: win.c.muted
                 wrapMode: Text.Wrap
@@ -188,7 +190,7 @@ PanelWindow {
                 id: body
 
                 x: 10
-                y: silenced.y + silenced.height + (Notifications.dnd ? 10 : 2)
+                y: silenced.y + silenced.height + (silenced.visible ? 10 : 2)
                 width: parent.width - 20
                 height: sheet.full - y - 12
 
@@ -224,29 +226,182 @@ PanelWindow {
                     }
                 }
 
-                Column {
+                // Empty log: a relay tower on an isometric floor sending slow rings across it (nothing came in, still
+                // listening). Silence stops the rings and dims the beacon: off the air.
+                // Prototype: prototypes/notifications/empty.html
+                Item {
                     id: empty
 
-                    x: 12
-                    y: 14
-                    height: 60
-                    spacing: 2
+                    readonly property bool live: visible && win.opened && !Notifications.dnd
+
+                    width: parent.width
+                    height: emptyText.y + emptyText.height + 14
                     visible: list.count === 0
 
-                    Text {
-                        text: "No transmissions."
-                        color: win.c.text
-                        renderType: Text.CurveRendering
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 13
+                    Item {
+                        id: scene
+
+                        // Ground point (centre of the rings, foot of the tower) in scene coordinates.
+                        readonly property real gx: 160
+                        readonly property real gy: 120
+
+                        x: Math.round((parent.width - width) / 2)
+                        y: 8
+                        width: 320
+                        height: 180
+
+                        // The floor: an isometric grid (32x16 diamonds) fading out in an ellipse around the ground point.
+                        Canvas {
+                            readonly property color gridColor: Theme.imperial.text
+                            onGridColorChanged: requestPaint()
+                            anchors.fill: parent
+                            onPaint: {
+                                const ctx = getContext("2d")
+                                ctx.reset()
+                                ctx.save()
+                                ctx.translate(scene.gx, scene.gy)
+                                ctx.scale(1, 0.5)                       // the 2:1 isometric squash; lines become 45 degrees
+                                const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 150)
+                                g.addColorStop(0, Qt.alpha(gridColor, 0.16))
+                                g.addColorStop(0.6, Qt.alpha(gridColor, 0.06))
+                                g.addColorStop(1, Qt.alpha(gridColor, 0))
+                                ctx.strokeStyle = g
+                                ctx.lineWidth = 0.7
+                                ctx.beginPath()
+                                for (let c = -320; c <= 320; c += 32) {
+                                    ctx.moveTo(c - 160, -160); ctx.lineTo(c + 160, 160)
+                                    ctx.moveTo(c + 160, -160); ctx.lineTo(c - 160, 160)
+                                }
+                                ctx.stroke()
+                                ctx.restore()
+                            }
+                        }
+
+                        // One phase drives the three rings, a third of a cycle apart.
+                        property real phase: 0
+
+                        NumberAnimation on phase {
+                            from: 0
+                            to: 1
+                            duration: 4800
+                            loops: Animation.Infinite
+                            running: empty.live
+                        }
+
+                        Repeater {
+                            model: 3
+
+                            Shape {
+                                id: ring
+
+                                required property int index
+                                readonly property real p: (scene.phase + 0.125 + index / 3) % 1
+                                readonly property real t: 1 - Math.pow(1 - p, 4)     // ease-out: fast, then settling
+
+                                anchors.fill: parent
+                                preferredRendererType: Shape.CurveRenderer
+                                visible: empty.live
+                                opacity: p < 0.08 ? 0.38 * p / 0.08 : 0.38 * (1 - (t - 0.28) / 0.72)
+
+                                ShapePath {
+                                    strokeColor: win.c.text
+                                    strokeWidth: 1
+                                    fillColor: "transparent"
+
+                                    PathAngleArc {
+                                        centerX: scene.gx
+                                        centerY: scene.gy
+                                        radiusX: 124 * (0.18 + 0.82 * ring.t)
+                                        radiusY: 62 * (0.18 + 0.82 * ring.t)
+                                        startAngle: 0
+                                        sweepAngle: 360
+                                    }
+                                }
+                            }
+                        }
+
+                        Image {
+                            id: tower
+
+                            x: scene.gx - width / 2
+                            y: scene.gy + 2 - height
+                            height: 124
+                            width: Math.round(height * 260.4 / 517.7)
+                            sourceSize.height: 248
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            source: Qt.resolvedUrl("../assets/iso/tower.svg")
+                        }
+
+                        // The beacon on the tip: a slow blink while listening, nearly dark while silenced.
+                        Item {
+                            x: scene.gx - 4.5
+                            y: tower.y - 3
+                            width: 9
+                            height: 9
+                            opacity: Notifications.dnd ? 0.18 : 1
+
+                            Item {
+                            anchors.fill: parent
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: width / 2
+                                color: win.c.text
+                                opacity: Notifications.dnd ? 0 : 0.18
+                            }
+
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 3
+                                height: 3
+                                radius: 1.5
+                                color: win.c.text
+                            }
+
+                            // Ends each cycle lit, so it rests at full opacity once stopped.
+                            SequentialAnimation on opacity {
+                                running: empty.live
+                                loops: Animation.Infinite
+                                alwaysRunToEnd: true
+                                PropertyAction { value: 0.15 }
+                                PauseAnimation { duration: 910 }
+                                PropertyAction { value: 1 }
+                                PauseAnimation { duration: 1490 }
+                            }
+                            }
+                        }
                     }
 
-                    Text {
-                        text: "All channels clear."
-                        color: win.c.muted
-                        renderType: Text.CurveRendering
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 12
+                    Column {
+                        id: emptyText
+
+                        y: scene.y + scene.height + 4
+                        width: parent.width
+                        spacing: 2
+
+                        Text {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            text: "No transmissions"
+                            color: win.c.text
+                            renderType: Text.CurveRendering
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 13
+                            font.weight: Font.Medium
+                        }
+
+                        Text {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            text: Notifications.dnd ? "Off the air. Critical alerts still come through."
+                                                    : "All channels clear. Still listening."
+                            color: win.c.muted
+                            wrapMode: Text.Wrap
+                            renderType: Text.CurveRendering
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 12
+                        }
                     }
                 }
             }

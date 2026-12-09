@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="160 40 690 920" width="690" height="920">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#63636b"/><stop offset=".35" stop-color="#3a3a40"/><stop offset="1" stop-color="#1a1a1e"/>
+    </linearGradient>
+    <linearGradient id="metalV" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#34343a"/><stop offset="1" stop-color="#18181c"/>
+    </linearGradient>
+    <linearGradient id="strap" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#26262b"/><stop offset=".5" stop-color="#34343a"/><stop offset="1" stop-color="#1c1c20"/>
+    </linearGradient>
+    <linearGradient id="plate" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#34343a"/><stop offset=".55" stop-color="#141417"/><stop offset="1" stop-color="#08080a"/>
+    </linearGradient>
+    <linearGradient id="foam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#050506"/><stop offset=".6" stop-color="#101012"/><stop offset="1" stop-color="#18181b"/>
+    </linearGradient>
+    <linearGradient id="boom" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b3b42"/><stop offset=".5" stop-color="#1c1c20"/><stop offset="1" stop-color="#0e0e11"/>
+    </linearGradient>
+    <pattern id="mesh" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <rect width="5" height="5" fill="#0a0a0c"/><rect width="5" height="1.4" fill="#222227"/>
+    </pattern>
+    <pattern id="felt" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="4" fill="#0c0c0e"/><circle cx="1" cy="1" r=".7" fill="#18181b"/><circle cx="3" cy="3" r=".7" fill="#141417"/>
+    </pattern>
+  </defs>
+
+  <!-- far cushion (the ear pad that faces away) -->
+  <path d="M470 480 C400 500 366 570 368 650 C371 740 405 805 490 835 L530 822 L535 482 Z" fill="url(#felt)" stroke="#2a2a30" stroke-width="1.5"/>
+  <path d="M388 560 C380 650 395 740 440 800" fill="none" stroke="#1e1e22" stroke-width="3"/>
+  <path d="M410 520 C400 640 415 740 470 818" fill="none" stroke="#17171a" stroke-width="2"/>
+
+  <!-- headband -->
+  <!-- left arm: inner side, with its pad -->
+  <path d="M414 372 L418 160 C420 96 466 60 540 56 L560 56 L566 330 Z" fill="url(#strap)" stroke="#34343a" stroke-width="1.5"/>
+  <path d="M432 130 C436 100 470 82 540 82 L548 82 L552 140 L440 150 Z" fill="#0b0b0d" stroke="#25252a"/>
+  <rect x="441" y="160" width="112" height="100" rx="4" fill="url(#mesh)" stroke="#2a2a30" transform="skewY(-2)"/>
+  <path d="M424 280 L560 266 L560 340 L418 360 Z" fill="#101013" stroke="#26262b"/>
+  <!-- left arm tab with the three buttons -->
+  <path d="M416 362 L548 346 L546 388 L420 396 Z" fill="url(#metalV)" stroke="#3a3a41"/>
+  <circle cx="447" cy="381" r="5.5" fill="#0a0a0c" stroke="#4a4a52"/><circle cx="481" cy="381" r="5.5" fill="#0a0a0c" stroke="#4a4a52"/><circle cx="515" cy="379" r="5.5" fill="#0a0a0c" stroke="#4a4a52"/>
+  <!-- the dark gap between the two arms -->
+  <path d="M556 60 L592 58 L590 340 L566 342 Z" fill="#050506"/>
+  <!-- right arm: outer face, the wide strap -->
+  <path d="M586 62 L700 56 C738 56 748 84 746 124 L740 334 L588 348 Z" fill="url(#strap)" stroke="#3a3a41" stroke-width="1.5"/>
+  <path d="M598 74 L698 70 C730 70 734 86 733 116" fill="none" stroke="#4a4a52" stroke-width="2" opacity=".6"/>
+  <rect x="586" y="176" width="124" height="72" rx="3" fill="url(#mesh)" stroke="#2a2a30" transform="skewY(-1.5)"/>
+  <path d="M588 300 L742 288" stroke="#0a0a0c" stroke-width="3"/>
+
+  <!-- yokes down to the cup pivot -->
+  <path d="M414 392 L548 384 L520 432 L498 470 L472 478 L444 470 L426 430 Z" fill="url(#metal)" stroke="#44444b" stroke-width="1.5"/>
+  <path d="M446 396 L520 392 L494 432 L476 462 Z" fill="#050506"/>
+  <path d="M590 346 L742 332 L712 392 L690 434 L676 470 L650 474 L622 420 Z" fill="url(#metal)" stroke="#44444b" stroke-width="1.5"/>
+  <path d="M610 354 L718 342 L688 388 L660 434 Z" fill="#050506"/>
+  <path d="M622 358 L706 349" stroke="#8a8a92" stroke-width="1.2" opacity=".5"/>
+  <!-- yellow pivot ring of the real headset, kept as a faint steel ring -->
+  <ellipse cx="466" cy="478" rx="18" ry="6" fill="none" stroke="#6a6a72" stroke-width="2"/>
+  <ellipse cx="664" cy="474" rx="22" ry="6" fill="none" stroke="#6a6a72" stroke-width="2"/>
+
+  <!-- the cup: shell, then the cushion lip on its left, then the face plate -->
+  <path d="M482 478 C560 440 744 440 806 500 C826 522 826 572 822 610 L812 762 C806 828 770 852 700 858 C660 862 600 862 560 856 C496 846 468 790 480 700 Z" fill="url(#metal)" stroke="#55555c" stroke-width="2"/>
+  <path d="M500 482 C570 455 730 452 790 506" fill="none" stroke="#9a9aa2" stroke-width="2" opacity=".35"/>
+  <path d="M818 530 C826 560 822 600 820 640 L810 764 C802 826 750 848 700 852" fill="none" stroke="#0c0c0e" stroke-width="5" opacity=".55"/>
+  <!-- right-edge controls strip -->
+  <rect x="808" y="560" width="9" height="62" rx="4" fill="#0b0b0d" stroke="#3a3a41" transform="rotate(-3 812 590)"/>
+  <circle cx="812" cy="650" r="7" fill="#101013" stroke="#4a4a52"/>
+  <!-- cushion -->
+  <path d="M528 470 C456 504 438 700 502 842 L566 858 C524 764 516 600 566 484 Z" fill="url(#felt)" stroke="#2c2c32" stroke-width="1.5"/>
+  <path d="M540 484 C500 560 496 700 532 810" fill="none" stroke="#202025" stroke-width="3"/>
+  <!-- face plate -->
+  <path d="M588 526 C650 506 766 520 792 572 C802 622 794 700 774 738 C744 770 626 784 590 764 C566 742 564 566 588 526 Z" fill="url(#plate)" stroke="#6a6a72" stroke-width="2.5"/>
+  <path d="M598 540 C656 524 758 536 780 580 C788 624 782 694 764 728 C736 756 634 768 604 752 C584 734 584 574 598 540 Z" fill="none" stroke="#1d1d22" stroke-width="1.5"/>
+  <path d="M606 548 C660 534 752 546 772 586" fill="none" stroke="#ffffff" stroke-width="1.5" opacity=".07"/>
+  <!-- sails mark -->
+  <g transform="translate(722 584)" fill="#e8e6e3">
+    <path d="M-26 22 L-14 -4 L-6 8 L0 -14 L8 -2 L14 -16 L26 22 L10 17 L-8 20 Z" opacity=".92"/>
+    <path d="M-30 28 L30 26 L22 32 L-22 33 Z" opacity=".85"/>
+  </g>
+
+  <!-- boom: arm out of the cushion side, down and to the left, capsule at the tip -->
+  <path d="M496 838 C440 880 330 905 214 922" fill="none" stroke="#08080a" stroke-width="22" stroke-linecap="round"/>
+  <path d="M496 838 C440 880 330 905 214 922" fill="none" stroke="url(#boom)" stroke-width="18" stroke-linecap="round"/>
+  <path d="M498 830 C440 870 336 896 220 913" fill="none" stroke="#9a9aa2" stroke-width="1.5" opacity=".35" stroke-linecap="round"/>
+  <path d="M214 922 L186 926" stroke="#0c0c0e" stroke-width="20" stroke-linecap="round"/>
+  <ellipse cx="190" cy="926" rx="6" ry="10" fill="#0a0a0c" stroke="#3a3a41" transform="rotate(8 190 926)"/>
+
+  <!-- the battery strip of the band: four dim slots, lit from the shell -->
+  <g fill="#1c1c21">
+    <rect x="478" y="144" width="14" height="3.4" rx="1"/><rect x="498" y="144" width="14" height="3.4" rx="1"/>
+    <rect x="518" y="144" width="14" height="3.4" rx="1"/><rect x="538" y="144" width="14" height="3.4" rx="1"/>
+  </g>
+</svg>

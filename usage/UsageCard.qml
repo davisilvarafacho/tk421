@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
+import QtQuick.Effects
 
 import "../components"
 import "../services"
@@ -14,9 +15,13 @@ import "logic.js" as Logic
 PanelWindow {
     id: win
 
+    property var usage: ClaudeUsage
+    property string providerLabel: "CLAUDE"
+    property bool codeIcon: false
+
     readonly property var c: Theme.imperial
-    readonly property bool open: ClaudeUsage.open
-    readonly property bool ok: ClaudeUsage.status === "ok"
+    readonly property bool open: win.usage.open
+    readonly property bool ok: win.usage.status === "ok"
     property double now: Date.now()
 
     anchors {
@@ -125,23 +130,23 @@ PanelWindow {
     }
 
     function sessionCaption() {
-        return "Resets in " + bold(Logic.remaining(ClaudeUsage.sessionResets, win.now))
+        return "Resets in " + bold(Logic.remaining(win.usage.sessionResets, win.now))
     }
 
     // Within a day the countdown is more useful than a weekday.
     function weekCaption() {
-        const at = new Date(ClaudeUsage.weekResets)
+        const at = new Date(win.usage.weekResets)
         if (isNaN(at.getTime()))
             return ""
         if (at.getTime() - win.now < 24 * 3600 * 1000)
-            return "Resets in " + bold(Logic.remaining(ClaudeUsage.weekResets, win.now))
+            return "Resets in " + bold(Logic.remaining(win.usage.weekResets, win.now))
         return "Resets " + bold(Qt.formatDateTime(at, "ddd HH:mm"))
     }
 
     onOpenChanged: {
         if (open) {
             now = Date.now()
-            ClaudeUsage.refreshIfStale()
+            win.usage.refreshIfStale()
         }
     }
 
@@ -153,39 +158,39 @@ PanelWindow {
     }
 
     IpcHandler {
-        target: "usage"
+        target: win.providerLabel.toLowerCase() === "claude" ? "usage" : "codexUsage"
 
         function toggle(): void {
-            ClaudeUsage.open = !ClaudeUsage.open
+            win.usage.open = !win.usage.open
         }
 
         function refresh(): void {
-            ClaudeUsage.refresh()
+            win.usage.refresh()
         }
 
         function status(): string {
-            return "status=" + ClaudeUsage.status + " session=" + ClaudeUsage.sessionPercent
-                + " week=" + ClaudeUsage.weekPercent + " plan=" + ClaudeUsage.plan
-                + " error=" + ClaudeUsage.error + " open=" + ClaudeUsage.open
+            return "status=" + win.usage.status + " session=" + win.usage.sessionPercent
+                + " week=" + win.usage.weekPercent + " plan=" + win.usage.plan
+                + " error=" + win.usage.error + " open=" + win.usage.open
         }
     }
 
     // Click outside the card closes.
     MouseArea {
         anchors.fill: parent
-        onClicked: ClaudeUsage.open = false
+        onClicked: win.usage.open = false
     }
 
     Item {
         anchors.fill: parent
         focus: true
-        Keys.onEscapePressed: ClaudeUsage.open = false
+        Keys.onEscapePressed: win.usage.open = false
     }
 
     // The card hangs from the toolbar pill like the comms log: the pill's width, opaque ink, a hairline on the sides and
-    // bottom only. Overlay layer, so it covers the pill's bottom hairline. Toolbar squares its corners (ClaudeUsage.docked).
+    // bottom only. Overlay layer, so it covers the pill's bottom hairline. Toolbar squares its corners (win.usage.docked).
     Binding {
-        target: ClaudeUsage
+        target: win.usage
         property: "docked"
         value: win.visible
     }
@@ -248,8 +253,19 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 14
                     height: 14
-                    source: Qt.resolvedUrl("../assets/claude.svg")
+                    source: win.codeIcon ? "" : Qt.resolvedUrl("../assets/claude.svg")
+                    layer.enabled: Theme.whiteMode
+                    layer.effect: MultiEffect { brightness: -0.65 }
+                    visible: !win.codeIcon
                     sourceSize: Qt.size(14, 14)
+                }
+
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: win.codeIcon
+                    name: "code"
+                    color: win.c.text
+                    size: 14
                 }
 
                 Text {
@@ -257,7 +273,7 @@ PanelWindow {
                     anchors.leftMargin: 9
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.verticalCenterOffset: 1
-                    text: "CLAUDE"
+                    text: win.providerLabel
                     color: win.c.text
                     font.family: Theme.displayFont
                     font.pixelSize: 11
@@ -268,7 +284,7 @@ PanelWindow {
                 Text {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    text: ClaudeUsage.plan !== "" ? ClaudeUsage.plan.charAt(0).toUpperCase() + ClaudeUsage.plan.slice(1) + " plan" : "Plan limits"
+                    text: win.usage.plan !== "" ? win.usage.plan.charAt(0).toUpperCase() + win.usage.plan.slice(1) + " plan" : "Plan limits"
                     textFormat: Text.PlainText
                     color: win.c.faint
                     font.family: Theme.fontFamily
@@ -283,25 +299,25 @@ PanelWindow {
             Column {
                 width: parent.width
                 spacing: 12
-                visible: win.ok || ClaudeUsage.updatedAt > 0
+                visible: win.ok || win.usage.updatedAt > 0
                 opacity: win.ok ? 1 : 0.45
 
                 LimitRow {
                     label: "Session"
                     span: "5 hours"
-                    percent: ClaudeUsage.sessionPercent
+                    percent: win.usage.sessionPercent
                     caption: win.sessionCaption()
                 }
 
                 LimitRow {
                     label: "Week"
                     span: "7 days"
-                    percent: ClaudeUsage.weekPercent
+                    percent: win.usage.weekPercent
                     caption: win.weekCaption()
                 }
             }
 
-            Item { width: 1; height: 14; visible: !win.ok && ClaudeUsage.updatedAt > 0 }
+            Item { width: 1; height: 14; visible: !win.ok && win.usage.updatedAt > 0 }
 
             Column {
                 width: parent.width
@@ -309,7 +325,7 @@ PanelWindow {
                 visible: !win.ok
 
                 Text {
-                    text: Logic.errorTitle(ClaudeUsage.error) + "."
+                    text: Logic.errorTitle(win.usage.error) + "."
                     color: win.c.text
                     font.family: Theme.fontFamily
                     font.pixelSize: 13
@@ -318,7 +334,7 @@ PanelWindow {
 
                 Text {
                     width: parent.width
-                    text: Logic.errorText(ClaudeUsage.error)
+                    text: Logic.errorText(win.usage.error)
                     textFormat: Text.PlainText
                     wrapMode: Text.WordWrap
                     lineHeight: 1.25
@@ -338,9 +354,9 @@ PanelWindow {
                 Text {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
-                    text: ClaudeUsage.updatedAt > 0
-                        ? (win.ok ? "Updated " : "Last read ") + Logic.ago(ClaudeUsage.updatedAt, win.now)
-                        : ClaudeUsage.busy ? "Reading…" : win.ok ? "Not read yet" : ""
+                    text: win.usage.updatedAt > 0
+                        ? (win.ok ? "Updated " : "Last read ") + Logic.ago(win.usage.updatedAt, win.now)
+                        : win.usage.busy ? "Reading…" : win.ok ? "Not read yet" : ""
                     color: win.c.faint
                     font.family: Theme.fontFamily
                     font.pixelSize: 11
@@ -358,8 +374,8 @@ PanelWindow {
                     radius: 8
                     color: refreshArea.containsMouse && refreshButton.enabled ? win.c.surfaceAlt : "transparent"
                     // A rate-limited endpoint only answers 429 again: refresh waits for the automatic retry.
-                    enabled: !ClaudeUsage.busy && ClaudeUsage.error !== "rate_limited"
-                    opacity: enabled || ClaudeUsage.busy ? 1 : 0.4
+                    enabled: !win.usage.busy && win.usage.error !== "rate_limited"
+                    opacity: enabled || win.usage.busy ? 1 : 0.4
 
                     Behavior on color { ColorAnimation { duration: 120 } }
 
@@ -380,7 +396,7 @@ PanelWindow {
                                 to: 360
                                 duration: 800
                                 loops: Animation.Infinite
-                                running: ClaudeUsage.busy
+                                running: win.usage.busy
                             }
                         }
 
@@ -401,7 +417,7 @@ PanelWindow {
                         hoverEnabled: true
                         enabled: refreshButton.enabled
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: ClaudeUsage.refresh()
+                        onClicked: win.usage.refresh()
                     }
                 }
             }

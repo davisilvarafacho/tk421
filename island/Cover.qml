@@ -32,7 +32,7 @@ Item {
             anchors.centerIn: parent
             name: "music_note"
             size: Math.round(cover.width * 0.45)
-            color: "#3A393F"
+            color: Theme.tone("#3A393F")
         }
     }
 

@@ -38,7 +38,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         name: "bluetooth"
         size: Theme.iconSize.bar
-        color: button.lit ? button.c.text : Bt.powered ? "#B5BAC3" : "#6D727B"
+        color: button.lit ? button.c.text : Bt.powered ? Theme.imperial.icon : Theme.imperial.iconDim
 
         Behavior on color {
             ColorAnimation { duration: 140 }

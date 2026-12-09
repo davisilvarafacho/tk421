@@ -74,7 +74,7 @@ Item {
 
                 Rectangle {
                     anchors.fill: parent
-                    color: Qt.rgba(0.91, 0.9, 0.89, 0.035)
+                    color: Qt.alpha(Theme.imperial.text, 0.035)
                     opacity: area.containsMouse ? 1 : 0
 
                     Behavior on opacity {

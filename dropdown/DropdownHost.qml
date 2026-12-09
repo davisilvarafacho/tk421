@@ -36,7 +36,7 @@ PanelWindow {
     margins.top: 33     // the pill spans y 4..34: a docked panel starts on its bottom hairline row and covers it
     margins.right: 30
     implicitWidth: 640
-    implicitHeight: shown === "keyboard" ? 800 : 520
+    implicitHeight: shown === "keyboard" ? 1000 : shown === "headset" ? 860 : 520
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
 
@@ -196,7 +196,8 @@ PanelWindow {
                     : win.shown === "net" ? "NetworkPanel.qml"
                     : win.shown === "bt" ? "BluetoothPanel.qml"
                     : win.shown === "sound" ? "SoundPanel.qml"
-                    : win.shown === "keyboard" ? "KeyboardPanel.qml" : ""
+                    : win.shown === "keyboard" ? "KeyboardPanel.qml"
+                    : win.shown === "headset" ? "HeadsetPanel.qml" : ""
             }
         }
     }
